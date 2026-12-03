@@ -47,9 +47,11 @@ import {
   type SignalStore,
 } from '../persistence';
 import {
-  rightsSnapshot, mayOperateConnector, refusedConnectors,
-  type ConnectorGateDecision,
+  rightsSnapshot, mayOperateConnector, refusedConnectors, classifySource,
+  datasetIdForSource, resolveBusinessMode,
+  type ConnectorGateDecision, type BusinessMode,
 } from '../provenance/rights';
+import { resolveSimulationMode, type SimulationDecision } from './simulationMode';
 
 // ─── 13 New Connectors ───────────────────────────────────────────────────────
 import { startFlashAlpha, getFlashGEX } from './connectors/flashAlpha';
@@ -241,6 +243,15 @@ function markRefused(source: string, d: ConnectorGateDecision): void {
  * those sources as off and named nothing an operator could act on, which is
  * the gap the credentials table was introduced to close everywhere else.
  */
+/**
+ * `disabled` because a setting turned it off, not because a key is missing.
+ * Same rule as `markNoCredentials`: the status never goes out without its reason.
+ */
+function markSwitchedOff(source: string, reason: string): void {
+  sources[source] = 'disabled';
+  sourceErrors[source] = reason;
+}
+
 function markNoCredentials(source: string, vars: string[]): void {
   sources[source] = 'disabled';
   sourceErrors[source] =
@@ -565,7 +576,66 @@ export function getIngestionStatus() {
       reason: d.reason,
     })),
     occ: getOccVolume(),
+    /** Whether this process may generate simulated data, and why. */
+    simulation: simulationDecision,
+    /**
+     * Every connector the backend knows, including ones that never started:
+     * the variables that enable it, its current state and its rights class in
+     * the running mode. The Settings page lists this rather than only the
+     * sources that happened to write a status.
+     */
+    connectors: connectorRegistry(),
   };
+}
+
+/**
+ * Variables that turn on a source that is not a vendor credential. Kept apart
+ * from `CONNECTOR_CREDENTIALS` because `missingCredentials` reads that table to
+ * decide a connector has no key, and the simulator has no key to be missing.
+ */
+export const ENABLING_VARIABLES: Readonly<Record<string, readonly string[]>> = {
+  simulation: ['SIMULATION_MODE', 'DEMO_MODE'],
+};
+
+export interface ConnectorEntry {
+  source: string;
+  /** Variables that enable it. Empty means keyless. Names only, never values. */
+  envVars: readonly string[];
+  /** `sources[source]`, or `not_reported` when it has written nothing yet. */
+  state: string;
+  datasetId: string | null;
+  display: string;
+  persist: string;
+  mode: string;
+}
+
+/**
+ * The connector list for /api/health. Names come from the credentials table,
+ * the enabling-variable table and every source that has written a status, so
+ * a connector that never started still appears with the variable it needs.
+ */
+export function connectorRegistry(): ConnectorEntry[] {
+  const names = new Set<string>([
+    ...Object.keys(CONNECTOR_CREDENTIALS),
+    ...Object.keys(ENABLING_VARIABLES),
+    ...Object.keys(sources),
+  ]);
+  // `resolveBusinessMode` throws on a malformed value; the process would not
+  // have booted with one, but this is also called from tests and tools.
+  let resolved: BusinessMode | null;
+  try { resolved = resolveBusinessMode(); } catch { resolved = null; }
+  const mode = resolved ?? 'INVALID';
+  const rightsOf = (name: string, cap: 'DISPLAY' | 'PERSIST'): string =>
+    resolved === null ? 'UNKNOWN' : classifySource(name, cap, resolved).rightsClass;
+  return [...names].sort().map((source) => ({
+    source,
+    envVars: CONNECTOR_CREDENTIALS[source] ?? ENABLING_VARIABLES[source] ?? [],
+    state: sources[source] ?? 'not_reported',
+    datasetId: datasetIdForSource(source) ?? null,
+    display: rightsOf(source, 'DISPLAY'),
+    persist: rightsOf(source, 'PERSIST'),
+    mode,
+  }));
 }
 
 /** Symbols with a real (non-synthetic) CBOE chain loaded. */
@@ -693,7 +763,7 @@ export function startIngestion(io: any): void {
 
   startSignalHistory();
 
-  // Seed with realistic data immediately
+  // Backfill simulated prints — only when SIMULATION_MODE is on (or demo forces it).
   seedInitialData();
 
   startCboeOptions();
@@ -903,8 +973,8 @@ export function startIngestion(io: any): void {
     }
   }, 60_000).unref();
 
-  // Dark pool simulation refresh every 5 minutes
-  setInterval(addDarkPoolPrints, 300_000).unref();
+  // Dark pool simulation refresh every 5 minutes — only when simulation is on.
+  if (simulationEnabled()) setInterval(addDarkPoolPrints, 300_000).unref();
 
   console.log('[ingestion] v3 started — flow-engine classification, seeded',
     flowEvents.length, 'signals, 13 connectors initializing');
@@ -1060,7 +1130,7 @@ function startTradierIngestion(): void {
   tradierProbe = probeTradierToken();
 
   if (!TRADIER_TOKEN) {
-    console.log('[tradier] No token — skipping WebSocket, using simulation');
+    console.log(`[tradier] No token — skipping WebSocket; simulation ${simulationEnabled() ? 'on' : 'off'}`);
     markNoCredentials('tradier', ['TRADIER_TOKEN']);
     startSimulationFeed();
     return;
@@ -1390,7 +1460,22 @@ const SIM_SPOTS: Record<string, number> = {
   SPY: 580, QQQ: 480, NVDA: 140, AAPL: 220, TSLA: 250, MSFT: 410, MSTR: 380, AMD: 165,
 };
 
+/**
+ * Read once at module load, like every connector credential. A malformed value
+ * throws here, at boot, rather than being guessed — see `simulationMode.ts`.
+ */
+const simulationDecision: SimulationDecision = resolveSimulationMode();
+
+/** The single gate for every generator below. */
+export function simulationEnabled(): boolean {
+  return simulationDecision.mode === 'on';
+}
+
 function startSimulationFeed(): void {
+  if (!simulationEnabled()) {
+    markSwitchedOff('simulation', simulationDecision.reason);
+    return;
+  }
   if (simInterval) return;
   sources['simulation'] = 'connected';
 
@@ -1929,6 +2014,7 @@ function legacyEventToPrint(e: LegacyFlowEvent, source: string): RawPrint | null
 }
 
 function addDarkPoolPrints(): void {
+  if (!simulationEnabled()) return;
   const SYMBOLS = ['SPY', 'QQQ', 'NVDA', 'AAPL', 'TSLA', 'MSFT', 'AMD'];
   const spots: Record<string, number> = {
     SPY: 580, QQQ: 480, NVDA: 140, AAPL: 220, TSLA: 250, MSFT: 410, AMD: 165,
@@ -1964,6 +2050,7 @@ function addDarkPoolPrints(): void {
  * requires. `drainIdle` is bypassed here in favour of an explicit flush.
  */
 function seedInitialData(): void {
+  if (!simulationEnabled()) return;
   const symbols = Object.keys(SIM_SPOTS);
   const now = Date.now();
 

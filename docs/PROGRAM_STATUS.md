@@ -42,6 +42,7 @@ Exactly these labels are used:
 | Real options-event source for the flow engine | REQUIRES USER DECISION | `docs/PROVIDER_DECISION_RECORD.md`: cost and OPRA non-display licensing. |
 | Setup engine PR #139 | MERGED | Merge commit `df1c711`. |
 | Setups-page and follow-up PRs (#140–#149) | MERGED | #149 merge commit `a256252`. |
+| `SIMULATION_MODE` switch and Settings connector list | IMPLEMENTED, NOT RUNTIME-VERIFIED | Default `off`; `DEMO_MODE=1` forces on. `simulationMode.test.ts`, `connectorRegistry.test.ts`, `connectorList.test.tsx`; 7 mutations, all killed. Not yet booted on Render. |
 
 ## Free-data feasibility
 
