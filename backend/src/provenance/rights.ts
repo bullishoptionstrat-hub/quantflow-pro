@@ -193,6 +193,43 @@ export const DATASETS: readonly DatasetRights[] = [
       'use absent written approval, which no code here can verify.',
   },
   {
+    id: 'TREASURY_FISCALDATA',
+    label: 'U.S. Treasury FiscalData — Debt to the Penny',
+    host: 'api.fiscaldata.treasury.gov',
+    display: { PRIVATE_RESEARCH: 'PERMITTED', PUBLIC_COMMERCIAL: 'PERMITTED' },
+    persist: { PRIVATE_RESEARCH: 'PERMITTED', PUBLIC_COMMERCIAL: 'PERMITTED' },
+    // A grant, not a restriction, quoted so the PERMITTED verdict cites the
+    // publisher's words rather than an assumption about government data.
+    quotedRestriction:
+      'The data on this site is available to copy, adapt, redistribute, or ' +
+      'otherwise use for non-commercial and commercial purposes.',
+    termsUrl: 'https://fiscaldata.treasury.gov/about-us/',
+    termsReadAt: '2026-12-03',
+    basis:
+      'The Licensing section of the About Us page grants copying, adaptation, ' +
+      'redistribution and use for non-commercial and commercial purposes. Read ' +
+      'through Firecrawl; the host is refused by this container\'s network policy.',
+  },
+  {
+    id: 'CFTC_COT',
+    label: 'CFTC Commitments of Traders (Traders in Financial Futures)',
+    host: 'publicreporting.cftc.gov',
+    display: { PRIVATE_RESEARCH: 'PERMITTED', PUBLIC_COMMERCIAL: 'PERMITTED' },
+    persist: { PRIVATE_RESEARCH: 'PERMITTED', PUBLIC_COMMERCIAL: 'PERMITTED' },
+    quotedRestriction:
+      'Government information at the CFTC website is in the public domain. ' +
+      'Public domain information may be freely distributed and copied, but it ' +
+      'is requested that in any subsequent use the CFTC be given appropriate ' +
+      'acknowledgement.',
+    termsUrl: 'https://www.cftc.gov/WebPolicy/index.htm',
+    termsReadAt: '2026-12-03',
+    basis:
+      'The Copyright section of the CFTC Web Policy places government information ' +
+      'in the public domain and asks for acknowledgement, which the macro page ' +
+      'gives. The data is served from the CFTC\'s own Public Reporting ' +
+      'Environment. Read through Firecrawl; the host is refused here.',
+  },
+  {
     id: 'TWELVEDATA_QUOTES',
     label: 'Twelve Data spot quotes (REST + WebSocket)',
     host: 'api.twelvedata.com',
@@ -480,6 +517,8 @@ const SOURCE_TO_DATASET: Readonly<Record<string, string>> = {
   finnhub: 'FINNHUB_QUOTES',
   eventregistry: 'EVENT_REGISTRY_NEWS',
   twelvedata: 'TWELVEDATA_QUOTES',
+  treasury: 'TREASURY_FISCALDATA',
+  cftc: 'CFTC_COT',
 };
 
 export function datasetIdForSource(source: string): string | undefined {

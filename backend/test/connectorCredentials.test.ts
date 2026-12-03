@@ -44,6 +44,8 @@ const FILES: Record<string, string> = {
   cboe: 'cboe.ts',
   yahoo: 'yahoo.ts',
   stooq: 'stooq.ts',
+  treasury: 'treasury.ts',
+  cftc: 'cftc.ts',
 };
 
 /** Every process.env.X referenced by a file. */
