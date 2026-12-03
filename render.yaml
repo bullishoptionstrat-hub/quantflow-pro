@@ -123,6 +123,14 @@ services:
       # visible in the dashboard rather than folklore.
       - key: DEMO_MODE
         sync: false
+      # ── Simulation ──────────────────────────────────────────────────────
+      # "off" (default) or "on"; anything else throws at startup. Off means no
+      # simulated option prints and no simulated dark-pool prints are produced,
+      # so a keyless deployment shows empty states rather than invented tape.
+      # DEMO_MODE=1 forces it on, under the demo banner.
+      # See backend/src/ingestion/simulationMode.ts.
+      - key: SIMULATION_MODE
+        value: "off"
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_KEY
