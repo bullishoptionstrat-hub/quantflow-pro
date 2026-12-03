@@ -109,7 +109,9 @@ test('the setup engine reads no clock, randomness, environment or timer', () => 
   }
 });
 
-test('nothing outside src/research calls the setup engine: no route, no connector, no recorder', () => {
+// src/backtest is research too (Phase 4): it replays imported bars, and
+// backtestEngine.test.ts fails if anything outside it imports the engine.
+test('nothing outside src/research and src/backtest calls the setup engine: no route, no connector, no recorder', () => {
   const walk = (dir: string, out: string[] = []): string[] => {
     for (const e of readdirSync(dir)) {
       const full = join(dir, e);
@@ -118,7 +120,7 @@ test('nothing outside src/research calls the setup engine: no route, no connecto
     return out;
   };
   const callers = walk(SRC)
-    .filter((f) => !f.startsWith(SETUPS + '/') && !f.startsWith(join(SRC, 'research') + '/'))
+    .filter((f) => !f.startsWith(SETUPS + '/') && !f.startsWith(join(SRC, 'research') + '/') && !f.startsWith(join(SRC, 'backtest') + '/'))
     .filter((f) => [...stripComments(readFileSync(f, 'utf8')).matchAll(/from\s*['"](\.[^'"]+)['"]/g)]
       .some((m) => resolve(dirname(f), m[1]).startsWith(SETUPS)))
     .map((f) => relative(SRC, f));
