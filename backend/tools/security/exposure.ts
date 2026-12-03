@@ -140,8 +140,10 @@ const INTERPOLATION = /^\$(?:\{|[A-Za-z_])/;
 const NUMERIC_SETTING =
   /(?:^|_)(?:TTL|TIMEOUT|EXPIRY|EXPIRES|EXPIRATION|AGE|LENGTH|LEN|SIZE|MAX|MIN|COUNT|LIMIT|PORT|TOKENS|RETRIES|RETRY|INTERVAL|BITS|ROUNDS|ID|INDEX|VERSION|SECONDS|MS|MINUTES|HOURS|DAYS|DURATION|LIFETIME|BUDGET|THRESHOLD)(?:_|$)/;
 
+// `<token>`, `<service-role-key>`: a documentation placeholder in angle
+// brackets (docs/DEPLOY_FLY.md), which no vendor issues as a key.
 const PLACEHOLDER =
-  /^(?:your|my|the|a)[-_]|(?:[-_]your[-_]|xxx|placeholder|example|changeme|change[-_]me|replace[-_]me|dummy|sample|todo|fixme|test|fake|stub|mock|redacted)/i;
+  /^<[^<>\s]+>$|^(?:your|my|the|a)[-_]|(?:[-_]your[-_]|xxx|placeholder|example|changeme|change[-_]me|replace[-_]me|dummy|sample|todo|fixme|test|fake|stub|mock|redacted)/i;
 
 /**
  * A fixture built as a run of consecutive characters — `0123456789abcdef…` —
