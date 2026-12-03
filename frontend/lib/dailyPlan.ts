@@ -47,7 +47,7 @@
  * date (its fill's ET date), closed or still open.
  */
 import {
-  closedAt, etDate, evaluateEntry, grossPnl, stopOutsOn, type JournalEntry,
+  accountOf, closedAt, etDate, evaluateEntry, grossPnl, stopOutsOn, type JournalEntry,
 } from './journal'
 import {
   SESSION_PROFILES, minutesOf, windowContains,
@@ -444,7 +444,9 @@ export interface DayRisk {
   attempts: number
 }
 
-export function dayRisk(entries: readonly JournalEntry[], date: string): DayRisk {
+/** The day's LIVE risk: paper fills risked nothing and never move the lock. */
+export function dayRisk(all: readonly JournalEntry[], date: string): DayRisk {
+  const entries = all.filter((e) => accountOf(e) === 'LIVE')
   const d: DayRisk = {
     date, closed: 0, realizedPnl: 0, realizedLoss: 0, lossesWithoutFees: 0, winsWithoutFees: 0,
     unmeasurable: 0, realizedR: null, measuredR: 0, stopOuts: stopOutsOn(entries, date), attempts: 0,

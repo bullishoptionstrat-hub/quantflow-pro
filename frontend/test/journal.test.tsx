@@ -193,14 +193,14 @@ describe('no rate below the sample floor', () => {
     closed(5000, [exit(i % 2 ? 5030 : 4995, 1)], 0, { reviewed: true }, ticket({ setupId: `S-${i}` }), `id-${i}`))
 
   test(`${MIN_SAMPLE - 1} measured trades publish counts and total R, and no rate`, () => {
-    const s = journalStats(many(MIN_SAMPLE - 1))
+    const s = journalStats(many(MIN_SAMPLE - 1), 'LIVE')
     expect(s.measured).toBe(MIN_SAMPLE - 1)
     expect(s.rates).toBeNull()
     expect(s.wins + s.losses + s.breakeven).toBe(MIN_SAMPLE - 1)
   })
 
   test(`${MIN_SAMPLE} measured trades publish a win rate and average R`, () => {
-    const s = journalStats(many(MIN_SAMPLE))
+    const s = journalStats(many(MIN_SAMPLE), 'LIVE')
     expect(s.rates?.winRate).toBeCloseTo(15 / 30, 12)
     expect(s.rates?.avgR).toBeCloseTo(s.totalR / 30, 12)
   })
@@ -211,7 +211,7 @@ describe('no rate below the sample floor', () => {
       closed(5000, [exit(5030, 1)], 0, { reviewed: true, tags: ['REVENGE'] }, ticket({ setupId: 'B' }), 'b'),
       entry({}, ticket({ setupId: 'C' }), 'c'),
       entry({ status: 'PASSED' }, ticket({ setupId: 'D' }), 'd'),
-    ])
+    ], 'LIVE')
     expect(s.byProcess.clean.n).toBe(1)
     expect(s.byProcess.violation.n).toBe(1)
     expect(s.taken).toBe(2)
@@ -433,8 +433,8 @@ describe('journal CSV export', () => {
     expect(head.join('\n')).toContain('THIS BROWSER')
     expect(head.join('\n')).toContain(JOURNAL_SCHEMA)
     expect(head.join('\n')).toContain(`below ${MIN_SAMPLE}`)
-    expect(head.join('\n')).toContain('closed with a measured R: 0')
-    expect(head.join('\n')).toContain('this file is below that floor')
+    expect(head.join('\n')).toContain('LIVE closed with a measured R: 0')
+    expect(head.join('\n')).toContain('LIVE is below that floor')
     expect(rows(csv)[0]).toBe(JOURNAL_CSV_COLUMNS.join(','))
   })
 
@@ -454,7 +454,7 @@ describe('journal CSV export', () => {
     expect(r.fees).toBe('10')
     expect(r.exit_units).toBe('2')
     expect(r.outcome).toBe('WIN')
-    expect(journalCsv([e], 'x')).toContain('closed with a measured R: 1')
+    expect(journalCsv([e], 'x')).toContain('LIVE closed with a measured R: 1')
   })
 
   test('a fill through the stop has P&L, no R, and is not counted as measured', () => {
@@ -464,7 +464,7 @@ describe('journal CSV export', () => {
     expect(ev.realized!.r).toBeNull()
     const csv = journalCsv([e], 'x')
     expect(cols(csv, 0).r).toBe('')
-    expect(csv).toContain('closed with a measured R: 0')
+    expect(csv).toContain('LIVE closed with a measured R: 0')
   })
 
   test('a fee not entered is an empty cell and the R stays empty', () => {

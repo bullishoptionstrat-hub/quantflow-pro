@@ -2,9 +2,12 @@
 import { journalCsv } from '@/lib/journalCsv'
 import { useMemo, useState, type CSSProperties } from 'react'
 import {
-  MIN_SAMPLE, SELF_TAGS, evaluateEntry, journalStats,
-  type EntryEvaluation, type JournalEntry, type SelfTag,
+  ACCOUNTS, MIN_SAMPLE, SELF_TAGS, accountOf, evaluateEntry, journalStats,
+  type Account, type EntryEvaluation, type JournalEntry, type SelfTag,
 } from '@/lib/journal'
+import {
+  OUTCOME_GRADES, PROCESS_GRADES, equityCurve, processOutcomeMatrix,
+} from '@/lib/journalAnalytics'
 import { mergeImport, serializeJournal, useJournal } from '@/lib/journalStore'
 import { Panel } from '@/components/hud/Panel'
 import { postTradeReview, QUADRANT_TEXT } from '@/lib/postTradeReview'
@@ -84,7 +87,9 @@ export default function JournalPage() {
   const [importText, setImportText] = useState('')
   const [showExport, setShowExport] = useState(false)
 
-  const stats = useMemo(() => journalStats(entries), [entries])
+  // LIVE and PAPER are never pooled; the view shows one at a time.
+  const [account, setAccount] = useState<Account>('LIVE')
+  const stats = useMemo(() => journalStats(entries, account), [entries, account])
   const evals = useMemo(() => new Map(entries.map((e) => [e.id, evaluateEntry(e, entries)])), [entries])
   const ordered = useMemo(() => [...entries].sort((a, b) => b.savedAt.localeCompare(a.savedAt)), [entries])
 
@@ -122,7 +127,11 @@ export default function JournalPage() {
       )}
       {msg && <div data-testid="journal-msg" style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 12 }}>{msg}</div>}
 
-      <Panel title="Journal stats" code="THIS BROWSER" data-testid="journal-stats">
+      <label htmlFor="journal-account" style={LABEL}>ACCOUNT</label>
+      <select id="journal-account" value={account} onChange={(e) => setAccount(e.target.value as Account)} style={{ ...INPUT, width: 'auto', marginBottom: 8 }}>
+        {ACCOUNTS.map((a) => <option key={a} value={a}>{a === 'PAPER' ? 'PAPER (simulated fills)' : 'LIVE (trades taken)'}</option>)}
+      </select>
+      <Panel title={`Journal stats · ${account}`} code="THIS BROWSER" data-testid="journal-stats">
         <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', fontFamily: MONO, fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
           <span>SAVED {stats.saved}</span>
           <span>TAKEN {stats.taken}</span>
@@ -147,7 +156,8 @@ export default function JournalPage() {
         </div>
       </Panel>
 
-      <BreakdownPanel entries={entries} />
+      <BreakdownPanel entries={entries} account={account} />
+      <AnalyticsPanel entries={entries} account={account} />
 
       {ready && ordered.length === 0 && !error && (
         <div className="card" style={{ padding: 16, marginBottom: 16, fontSize: 12, color: 'var(--text-muted)' }}>
@@ -222,6 +232,7 @@ function EntryCard({ entry: e, ev, all, onPatch }: { entry: JournalEntry; ev: En
         <span style={{ color: 'var(--text-secondary)' }}>{t.contract ?? t.symbol} · {t.direction ?? '—'}</span>
         <span style={{ color: stateColor, fontSize: 10, fontWeight: 700 }}>TICKET {t.state}</span>
         <span data-testid="entry-status" style={{ fontSize: 10, fontWeight: 700, color: '#a78bfa' }}>{e.status}</span>
+        {accountOf(e) === 'PAPER' && <span data-testid="entry-paper" style={{ fontSize: 10, fontWeight: 700, color: '#fbbf24' }}>PAPER · simulated fill</span>}
         <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>saved {new Date(e.savedAt).toLocaleString()}</span>
       </div>
       <div style={{ fontFamily: MONO, fontSize: 11, color: 'var(--text-muted)', marginBottom: 8 }}>
@@ -327,11 +338,11 @@ function EntryCard({ entry: e, ev, all, onPatch }: { entry: JournalEntry; ev: En
  * The journal split by one dimension. Counts and summed R for every bucket; a
  * rate only where that bucket alone reaches MIN_SAMPLE measured trades.
  */
-function BreakdownPanel({ entries }: { entries: Parameters<typeof journalBreakdown>[0] }) {
-  const [dim, setDim] = useState<BreakdownDimension>('model')
-  const b = useMemo(() => journalBreakdown(entries, dim), [entries, dim])
+function BreakdownPanel({ entries, account }: { entries: Parameters<typeof journalBreakdown>[0]; account: Account }) {
+  const [dim, setDim] = useState<BreakdownDimension>('playbook')
+  const b = useMemo(() => journalBreakdown(entries, dim, account), [entries, dim, account])
   return (
-    <Panel title="Breakdown" code="THIS BROWSER" data-testid="journal-breakdown" style={{ marginTop: 16, marginBottom: 16 }}>
+    <Panel title={`Breakdown · ${account}`} code="THIS BROWSER" data-testid="journal-breakdown" style={{ marginTop: 16, marginBottom: 16 }}>
       <label htmlFor="breakdown-dim" style={LABEL}>SPLIT BY</label>
       <select id="breakdown-dim" value={dim} onChange={(e) => setDim(e.target.value as BreakdownDimension)} style={{ ...INPUT, width: 'auto', marginBottom: 8 }}>
         {BREAKDOWN_DIMENSIONS.map((d) => <option key={d} value={d}>{d}</option>)}
@@ -358,6 +369,52 @@ function BreakdownPanel({ entries }: { entries: Parameters<typeof journalBreakdo
 }
 
 const fmt = (n: number | null, d = 2) => (n === null ? '—' : n.toFixed(d))
+
+/**
+ * Equity curve and drawdown in R, and process against outcome, over one
+ * account. Counts and sums at any size; a rate only at MIN_SAMPLE.
+ */
+function AnalyticsPanel({ entries, account }: { entries: readonly JournalEntry[]; account: Account }) {
+  const curve = useMemo(() => equityCurve(entries, account), [entries, account])
+  const m = useMemo(() => processOutcomeMatrix(entries, account), [entries, account])
+  return (
+    <Panel title={`Equity and process · ${account}`} code="THIS BROWSER" data-testid="journal-analytics" style={{ marginBottom: 16 }}>
+      {curve.points.length === 0
+        ? <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No closed {account} trade with a measured R yet.</div>
+        : (
+          <div style={{ fontFamily: MONO, fontSize: 11 }}>
+            <div data-testid="equity-summary" style={{ marginBottom: 6, color: 'var(--text-secondary)' }}>
+              TOTAL {rText(curve.totalR as number)} · MAX DRAWDOWN {rText(-(curve.maxDrawdownR as number))} · {curve.points.length} trades by close time
+            </div>
+            <table className="flow-table" aria-label="Equity curve in R">
+              <thead><tr><th>CLOSED</th><th>R</th><th>EQUITY R</th><th>DRAWDOWN R</th></tr></thead>
+              <tbody>{curve.points.map((p) => (
+                <tr key={p.id} data-testid="equity-row"><td>{p.closedAt}</td><td>{rText(p.r)}</td><td>{rText(p.equityR)}</td><td>{rText(-p.drawdownR)}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      {(curve.unmeasured > 0 || curve.unplaced > 0) && (
+        <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>
+          Not on the curve: {curve.unmeasured} closed without a measured R, {curve.unplaced} with an unreadable close time.
+        </div>
+      )}
+      <table className="flow-table" aria-label="Process against outcome" data-testid="process-outcome" style={{ marginTop: 10, fontFamily: MONO, fontSize: 11 }}>
+        <thead><tr><th>PROCESS / OUTCOME</th>{OUTCOME_GRADES.map((o) => <th key={o}>{o}</th>)}<th>WIN RATE</th></tr></thead>
+        <tbody>{PROCESS_GRADES.map((p) => (
+          <tr key={p}>
+            <td>{p}</td>
+            {OUTCOME_GRADES.map((o) => {
+              const c = m.cells[p][o]
+              return <td key={o}>{c.n} · {rText(c.totalR)}{c.avgR !== null ? ` · avg ${rText(c.avgR)}` : ''}</td>
+            })}
+            <td>{m.rowWinRate[p] !== null ? `${((m.rowWinRate[p] as number) * 100).toFixed(1)}%` : `— (below ${m.minSample})`}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </Panel>
+  )
+}
 
 /** Planned (frozen ticket) against recorded, from the journal entry alone. */
 function PostTradeReviewTable({ entry, all }: { entry: JournalEntry; all: readonly JournalEntry[] }) {
