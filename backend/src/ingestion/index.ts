@@ -75,6 +75,8 @@ import {
   startFRED, onFREDUpdate, onFREDHealth,
   getMacroData, getMacroValue,
 } from './connectors/fred';
+import { startTreasury, onTreasuryHealth, getTreasuryDebt } from './connectors/treasury';
+import { startCftc, onCftcHealth, getCotReports } from './connectors/cftc';
 import {
   startReddit, onRedditSentiment,
   getRedditSentiment, getSymbolSentiment,
@@ -700,6 +702,8 @@ export const CONNECTOR_CREDENTIALS: Readonly<Record<string, readonly string[]>> 
   cboe: [],
   yahoo: [],
   stooq: [],
+  treasury: [],
+  cftc: [],
 };
 
 /** Which of a connector's required variables are unset or blank. */
@@ -890,6 +894,21 @@ export function startIngestion(io: any): void {
       delete connectorNotes['fred'];
     }
   });
+  // Keyless public-domain sources. Same per-cycle reporting as FRED.
+  const reportCycle = (name: string, h: { ok: boolean; degraded?: boolean; reason?: string }) => {
+    if (h.ok) {
+      sources[name] = 'connected';
+      delete sourceErrors[name];
+      if (h.degraded && h.reason) connectorNotes[name] = h.reason;
+      else delete connectorNotes[name];
+    } else {
+      sources[name] = 'error';
+      sourceErrors[name] = h.reason ?? `${name} fetch failed.`;
+      delete connectorNotes[name];
+    }
+  };
+  onTreasuryHealth((h) => reportCycle('treasury', h));
+  onCftcHealth((h) => reportCycle('cftc', h));
   onRedditSentiment((s) => {
     if (ioInstance) ioInstance.emit('sentiment_update', s);
   });
@@ -929,6 +948,8 @@ export function startIngestion(io: any): void {
     startConnector('cboe', startCBOE),
     startConnector('yahoo', startYahoo),
     startConnector('stooq', startStooq),
+    startConnector('treasury', startTreasury),
+    startConnector('cftc', startCftc),
   ]).then(() => {
     // Count what is actually contributing. The old tally counted resolved
     // promises, which included every connector that had returned early for a
@@ -2122,3 +2143,5 @@ function startOcc(): void {
   void cycle();
   setInterval(cycle, 300_000).unref();
 }
+
+export { getTreasuryDebt, getCotReports };

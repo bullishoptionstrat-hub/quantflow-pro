@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { apiFetch } from '@/lib/apiFetch'
+import PublicDataPanels from '@/components/macro/PublicDataPanels'
 import { fmt, pctColor, pcrColor, volRegime, cryptoPrice, signedPct } from '@/lib/format'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -466,8 +467,10 @@ export default function MacroPage() {
         <CryptoPanel data={cryptoData} />
       </div>
 
+      <PublicDataPanels />
+
       <div style={{ marginTop: 12, fontSize: 10, color: 'var(--text-muted)', textAlign: 'right' }}>
-        FRED data: Federal Reserve Bank of St. Louis · Crypto: CoinGecko · Volatility: CBOE · Futures: Stooq
+        FRED data: Federal Reserve Bank of St. Louis · Crypto: CoinGecko · Volatility: CBOE · Futures: Stooq · Debt: U.S. Treasury · Positioning: CFTC
       </div>
     </div>
   )

@@ -43,6 +43,7 @@ Exactly these labels are used:
 | Setup engine PR #139 | MERGED | Merge commit `df1c711`. |
 | Setups-page and follow-up PRs (#140–#149) | MERGED | #149 merge commit `a256252`. |
 | `SIMULATION_MODE` switch and Settings connector list | IMPLEMENTED, NOT RUNTIME-VERIFIED | Default `off`; `DEMO_MODE=1` forces on. `simulationMode.test.ts`, `connectorRegistry.test.ts`, `connectorList.test.tsx`; 7 mutations, all killed. Not yet booted on Render. |
+| Keyless public-domain connectors: Treasury Debt to the Penny, CFTC COT (`docs/FREE_DATA_SOURCES.md`) | IMPLEMENTED, NOT RUNTIME-VERIFIED | Parsers tested on responses recorded through Firecrawl; both hosts are refused from this container, so neither connector has run here. 11 mutations, 3 survivors closed by tests. |
 
 ## Free-data feasibility
 
