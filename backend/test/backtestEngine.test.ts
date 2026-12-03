@@ -29,7 +29,8 @@ const DAY = 86_400_000;
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const permissive = { maxOpenPositions: 50, maxTradesPerDay: 50, dailyLossLimitR: 1000 };
 const wf = { startMs: Date.parse('2026-01-05T00:00:00Z'), endMs: Date.parse('2026-01-10T00:00:00Z'), trainMs: 2 * DAY, testMs: DAY, embargoMs: 0, mode: 'ANCHORED' };
-const cfg = (risk: object = permissive, over: object = {}) => ({ ...base, risk, walkForward: wf, ...over });
+const LT = { rule: 'LEVEL_TOUCH' };
+const cfg = (risk: object = permissive, over: object = {}) => ({ ...base, risk, fill: LT, walkForward: wf, ...over });
 
 type Report = { trades: Trade[]; refusedEntries: { reasons: string[]; ideaId: string }[]; audit: { at: number; type: string; clientId?: string; to?: string }[]; [k: string]: unknown };
 function ok(r: ReturnType<typeof runBacktest>): Report {
@@ -145,8 +146,9 @@ test('risk gates only refuse: every gated trade is identical to the permissive o
 });
 
 test('config has no defaults: risk, walk-forward and costs are each required', () => {
-  assert.match(backtestConfigRefusals({ ...base, walkForward: wf }).join(), /config\.risk: required/);
-  assert.match(backtestConfigRefusals({ ...base, risk: permissive }).join(), /config\.walkForward/);
+  assert.match(backtestConfigRefusals({ ...base, fill: LT, walkForward: wf }).join(), /config\.risk: required/);
+  assert.match(backtestConfigRefusals({ ...base, fill: LT, risk: permissive }).join(), /config\.walkForward/);
+  assert.match(backtestConfigRefusals({ ...base, risk: permissive, walkForward: wf }).join(), /config\.fill: required/);
   assert.match(backtestConfigRefusals({ ...cfg(), costs: {} }).join(), /roundTripPerUnit/);
   assert.match(backtestConfigRefusals(cfg({ ...permissive, dailyLossLimitR: 0 })).join(), /dailyLossLimitR/);
   assert.match(backtestConfigRefusals(cfg({ ...permissive, maxOpenPositions: 1.5 })).join(), /maxOpenPositions/);
@@ -156,7 +158,7 @@ test('config has no defaults: risk, walk-forward and costs are each required', (
 
 const mk = (state: Trade['state'], r: number | null, entryAt = 0): Trade => ({
   symbol: 'SPY', ideaId: `i${Math.random()}`, side: 'LONG', entryAt, entry: 1, stop: 0.5, target: { name: 'PDH', price: 2 },
-  netR: 2, costR: 0.01, state, r, decidedAt: r === null ? null : entryAt + 1, barsRead: 1, gapMinutes: 0,
+  netR: 2, costR: 0.01, state, r, decidedAt: r === null ? null : entryAt + 1, barsRead: 1, gapMinutes: 0, entryFill: null, exitFill: null,
 });
 
 test('no net R, mean R or hit rate below 30 decided trades; ambiguous and open trades never count as decided', () => {
@@ -287,4 +289,14 @@ test('a trade entered in one test window and decided in the next counts in the f
   assert.equal(s.folds[0]!.test.byState.STOP_FIRST, 1);
   assert.equal(s.folds[0]!.decidedAfterTestEnd, 1);
   assert.equal(s.folds[1]!.test.decided, 0);
+});
+
+test('LEVEL_TOUCH records its fills: the entry at the trigger close, the exit at the level touched', () => {
+  const rep = ok(runBacktest({ config: cfg(), csv: CSV }));
+  for (const t of rep.trades) {
+    assert.deepEqual(t.entryFill, { price: t.entry, at: t.entryAt, seenAt: t.entryAt, gapped: false });
+    if (t.state === 'TARGET_FIRST') assert.deepEqual(t.exitFill, { price: t.target.price, at: t.decidedAt, seenAt: t.decidedAt, gapped: false });
+    else if (t.state === 'STOP_FIRST') assert.deepEqual(t.exitFill, { price: t.stop, at: t.decidedAt, seenAt: t.decidedAt, gapped: false });
+    else assert.equal(t.exitFill, null);
+  }
 });

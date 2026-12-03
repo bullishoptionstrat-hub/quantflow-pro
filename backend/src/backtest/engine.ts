@@ -9,8 +9,10 @@
  * exits are never put through the risk gates, because refusing a stop would
  * loosen risk.
  *
- * **Fill rule `LEVEL_TOUCH`**, the rule `research/setupOutcome.ts` grades by,
- * so the two must agree on every idea the engine takes (tested):
+ * **Fill rule.** `config.fill` is required and chooses one of two (see
+ * `FillSpec`): `NEXT_BAR`, the Phase 5 model in `oms/fillModel.ts` with R from
+ * `oms/positions.ts`, or `LEVEL_TOUCH`, the rule `research/setupOutcome.ts`
+ * grades by, so the two must agree on every idea the engine takes (tested):
  * - the entry fills at the idea's entry price (the trigger bar's close) at
  *   that bar's `closedAt`, which is the ACTIONABLE transition's `knownAt`;
  * - a stop and a target order are then working; each later bar of that symbol
@@ -57,9 +59,29 @@ import { deflatedSharpe, probabilisticSharpe } from '../research/overfitting';
 import { validatePreregistration, type Preregistration } from '../research/preregistration';
 import { readHoldoutOnce } from '../research/holdoutLock';
 import { PaperOms, PAPER_OMS_VERSION, type OrderRequest } from '../oms/paperOms';
+import { nextBarFill, fillCostRefusals, FILL_MODEL_VERSION, type FillOrder } from '../oms/fillModel';
+import { PositionLedger, POSITIONS_VERSION } from '../oms/positions';
 
-export const BACKTEST_ENGINE_VERSION = 'backtest-engine/1';
-export const FILL_RULE = 'LEVEL_TOUCH';
+export const BACKTEST_ENGINE_VERSION = 'backtest-engine/2';
+export const FILL_RULES = ['LEVEL_TOUCH', 'NEXT_BAR'] as const;
+export type FillRule = typeof FILL_RULES[number];
+
+/**
+ * How orders fill. Required; there is no default.
+ * - `LEVEL_TOUCH`: the rule above, which `setupOutcome.ts` grades by.
+ * - `NEXT_BAR`: `oms/fillModel.ts`. The entry is a MARKET order sent at the
+ *   ACTIONABLE `knownAt` and filled at the open of the first bar of that
+ *   symbol opening at or after it, plus slippage; the stop (STOP) and target
+ *   (LIMIT) are working from that fill and are evaluated from the same bar,
+ *   so a gap through the stop at the open fills at the open. Both filling in
+ *   one bar is `AMBIGUOUS_SAME_BAR`, as before. R is the realized net of
+ *   `oms/positions.ts` (fills at the model's prices, the round-trip cost as
+ *   the exit fee) over the planned risk `|entry − stop| + round trip`, so
+ *   slippage and gaps show as losses beyond −1R. Slippage here is charged on
+ *   top of the round-trip cost; a cost figure that already includes slippage
+ *   counts it twice, which errs toward a worse result.
+ */
+export type FillSpec = { rule: 'LEVEL_TOUCH' } | { rule: 'NEXT_BAR'; slippageTicks: number; tickSize: number };
 const MINUTE = 60_000;
 
 export interface RiskLimits {
@@ -73,12 +95,17 @@ export interface RiskLimits {
 
 export interface BacktestConfig extends ReplayConfig {
   risk: RiskLimits;
+  fill: FillSpec;
   walkForward: WalkForwardSpec;
   /** For the deflated Sharpe: the number of configurations tried and the variance of their Sharpe ratios. */
   trials?: { count: number; srVariance: number };
 }
 
-export type TradeState = 'TARGET_FIRST' | 'STOP_FIRST' | 'AMBIGUOUS_SAME_BAR' | 'OPEN';
+/** `NOT_ENTERED`: the entry order was sent and no bar opened after it (NEXT_BAR only). */
+export type TradeState = 'TARGET_FIRST' | 'STOP_FIRST' | 'AMBIGUOUS_SAME_BAR' | 'OPEN' | 'NOT_ENTERED';
+
+/** A fill as the engine saw it: `at` is when it happened, `seenAt` the close of the bar that showed it. */
+export interface FillRecord { price: number; at: number; seenAt: number; gapped: boolean }
 
 export interface Trade {
   symbol: string;
@@ -96,6 +123,10 @@ export interface Trade {
   decidedAt: number | null;
   barsRead: number;
   gapMinutes: number;
+  /** The entry's fill; null while the entry order is working, and for NOT_ENTERED. */
+  entryFill: FillRecord | null;
+  /** The exit's fill; null unless the trade was decided at a level. */
+  exitFill: FillRecord | null;
 }
 
 export interface Refusal { symbol: string; ideaId: string; at: number; reasons: string[] }
@@ -117,11 +148,20 @@ export function riskRefusals(r: unknown): string[] {
   return out;
 }
 
+export function fillSpecRefusals(f: unknown): string[] {
+  if (f === null || typeof f !== 'object' || Array.isArray(f)) return ['config.fill: required (no default): { rule: "LEVEL_TOUCH" } or { rule: "NEXT_BAR", slippageTicks, tickSize }'];
+  const o = f as Record<string, unknown>;
+  if (o.rule === 'LEVEL_TOUCH') return [];
+  if (o.rule === 'NEXT_BAR') return fillCostRefusals({ slippageTicks: o.slippageTicks, tickSize: o.tickSize }).map((x) => `config.fill.${x}`);
+  return [`config.fill.rule: one of ${FILL_RULES.join(', ')}`];
+}
+
 export function backtestConfigRefusals(c: unknown): string[] {
   const out = configRefusals(c);
   if (c === null || typeof c !== 'object') return out;
   const o = c as Record<string, unknown>;
   out.push(...riskRefusals(o.risk));
+  out.push(...fillSpecRefusals(o.fill));
   if (o.walkForward === null || typeof o.walkForward !== 'object') out.push('config.walkForward: a walk-forward spec is required (no default)');
   else out.push(...walkForwardRefusals(o.walkForward as WalkForwardSpec).map((x) => `config.walkForward: ${x}`));
   if (o.trials !== undefined) {
@@ -179,15 +219,19 @@ export function entryGateRefusals(trades: readonly Trade[], openCount: number, l
 
 interface Open {
   trade: Trade;
+  entryId: string;
   stopId: string;
   targetId: string;
   prevOpen: number | null;
+  /** NEXT_BAR: when the exits started working (the entry's fill instant). */
+  exitsFrom: number | null;
 }
 
 /** The bar-by-bar core. Exported for the look-ahead guard, which runs it on prefixes. */
 export function simulate(bars: Record<string, readonly Bar[]>, cfg: BacktestConfig, roundTripPerUnit: number) {
   const ev = ideasFor(bars, cfg, roundTripPerUnit);
   if (ev.status !== 'OK') return ev;
+  const fill = cfg.fill;
 
   const entries = new Map<string, SetupIdea[]>();
   for (const i of ev.ideas) {
@@ -206,6 +250,7 @@ export function simulate(bars: Record<string, readonly Bar[]>, cfg: BacktestConf
   const open = new Map<string, Open>();
   const lim = cfg.risk;
 
+  // A working entry counts as open: it is exposure the trader has asked for.
   const riskCheck = (req: OrderRequest, at: number): string[] =>
     req.tag.startsWith('entry:') ? entryGateRefusals(trades, open.size, lim, at) : [];
   const oms = new PaperOms(riskCheck);
@@ -217,30 +262,96 @@ export function simulate(bars: Record<string, readonly Bar[]>, cfg: BacktestConf
     open.delete(o.trade.ideaId);
   };
 
+  const submitExits = (o: Open, at: number) => {
+    const t = o.trade;
+    const exitSide = t.side === 'LONG' ? 'SELL' : 'BUY';
+    oms.submit({ clientId: o.stopId, symbol: t.symbol, side: exitSide, kind: 'STOP', qty: 1, price: t.stop, tag: `exit:${t.ideaId}` }, at);
+    oms.submit({ clientId: o.targetId, symbol: t.symbol, side: exitSide, kind: 'LIMIT', qty: 1, price: t.target.price, tag: `exit:${t.ideaId}` }, at);
+  };
+
+  /** LEVEL_TOUCH exits: the level touched, R from the plan. */
+  const touchExits = (o: Open, b: Bar) => {
+    const t = o.trade;
+    const long = t.side === 'LONG';
+    const hitT = long ? b.h >= t.target.price : b.l <= t.target.price;
+    const hitS = long ? b.l <= t.stop : b.h >= t.stop;
+    if (hitT && hitS) {
+      oms.cancel(o.stopId, b.closedAt, 'AMBIGUOUS_SAME_BAR');
+      oms.cancel(o.targetId, b.closedAt, 'AMBIGUOUS_SAME_BAR');
+      close(o, 'AMBIGUOUS_SAME_BAR', null, b.closedAt);
+    } else if (hitT) {
+      oms.fill(o.targetId, 1, t.target.price, b.closedAt);
+      oms.cancel(o.stopId, b.closedAt, 'OCO: target filled');
+      t.exitFill = { price: t.target.price, at: b.closedAt, seenAt: b.closedAt, gapped: false };
+      close(o, 'TARGET_FIRST', t.netR, b.closedAt);
+    } else if (hitS) {
+      oms.fill(o.stopId, 1, t.stop, b.closedAt);
+      oms.cancel(o.targetId, b.closedAt, 'OCO: stop filled');
+      t.exitFill = { price: t.stop, at: b.closedAt, seenAt: b.closedAt, gapped: false };
+      close(o, 'STOP_FIRST', -1, b.closedAt);
+    }
+  };
+
+  /** NEXT_BAR exits: each working exit asked of `fillModel` against this one bar. */
+  const modelExits = (o: Open, b: Bar): string[] | null => {
+    if (fill.rule !== 'NEXT_BAR') return null;
+    const t = o.trade;
+    const long = t.side === 'LONG';
+    const costs = { slippageTicks: fill.slippageTicks, tickSize: fill.tickSize };
+    const exitSide = long ? 'SELL' : 'BUY';
+    const ask = (kind: 'STOP' | 'LIMIT', price: number) =>
+      nextBarFill({ side: exitSide, kind, price, submittedAt: o.exitsFrom! } satisfies FillOrder, [b], costs);
+    const s = ask('STOP', t.stop);
+    const g = ask('LIMIT', t.target.price);
+    if (s.status === 'REFUSED') return s.reasons;
+    if (g.status === 'REFUSED') return g.reasons;
+    if (s.status === 'FILLED' && g.status === 'FILLED') {
+      oms.cancel(o.stopId, b.closedAt, 'AMBIGUOUS_SAME_BAR');
+      oms.cancel(o.targetId, b.closedAt, 'AMBIGUOUS_SAME_BAR');
+      close(o, 'AMBIGUOUS_SAME_BAR', null, b.closedAt);
+      return null;
+    }
+    const hit = s.status === 'FILLED' ? { f: s, id: o.stopId, other: o.targetId, state: 'STOP_FIRST' as const }
+      : g.status === 'FILLED' ? { f: g, id: o.targetId, other: o.stopId, state: 'TARGET_FIRST' as const } : null;
+    if (hit === null) return null;
+    oms.fill(hit.id, 1, hit.f.price, b.closedAt);
+    oms.cancel(hit.other, b.closedAt, `OCO: ${hit.state === 'STOP_FIRST' ? 'stop' : 'target'} filled`);
+    t.exitFill = { price: hit.f.price, at: hit.f.barTOpen, seenAt: b.closedAt, gapped: hit.f.gapped };
+    const ledger = new PositionLedger(1);
+    const e = t.entryFill!;
+    const bad = [
+      ...ledger.apply({ symbol: t.symbol, side: long ? 'BUY' : 'SELL', qty: 1, price: e.price, at: e.at, fee: 0 }),
+      ...ledger.apply({ symbol: t.symbol, side: exitSide, qty: 1, price: hit.f.price, at: hit.f.barTOpen, fee: roundTripPerUnit }),
+    ];
+    if (bad.length > 0) return bad.map((x) => `${t.ideaId}: ${x}`);
+    const risk = Math.abs(t.entry - t.stop) + roundTripPerUnit;
+    close(o, hit.state, ledger.summary(risk).rMultiple, b.closedAt);
+    return null;
+  };
+
   for (const b of timeline) {
     for (const o of [...open.values()]) {
       const t = o.trade;
       // Exits are checked before this bar's entries are placed, so a trade's
       // trigger bar is never read for it; every later bar has tOpen >= entryAt.
       if (t.symbol !== b.symbol) continue;
+      if (fill.rule === 'NEXT_BAR' && t.entryFill === null) {
+        const f = nextBarFill({ side: t.side === 'LONG' ? 'BUY' : 'SELL', kind: 'MARKET', price: null, submittedAt: t.entryAt },
+          [b], { slippageTicks: fill.slippageTicks, tickSize: fill.tickSize });
+        if (f.status === 'REFUSED') return { status: 'REFUSED' as const, reasons: f.reasons.map((x) => `${t.symbol}: ${x}`) };
+        if (f.status !== 'FILLED') continue;
+        oms.fill(o.entryId, 1, f.price, b.closedAt);
+        t.entryFill = { price: f.price, at: f.barTOpen, seenAt: b.closedAt, gapped: f.gapped };
+        o.exitsFrom = f.barTOpen;
+        submitExits(o, b.closedAt);
+      }
       t.gapMinutes += o.prevOpen !== null ? Math.max(0, (b.tOpen - o.prevOpen) / MINUTE - 1) : Math.max(0, (b.tOpen - t.entryAt) / MINUTE);
       o.prevOpen = b.tOpen;
       t.barsRead++;
-      const long = t.side === 'LONG';
-      const hitT = long ? b.h >= t.target.price : b.l <= t.target.price;
-      const hitS = long ? b.l <= t.stop : b.h >= t.stop;
-      if (hitT && hitS) {
-        oms.cancel(o.stopId, b.closedAt, 'AMBIGUOUS_SAME_BAR');
-        oms.cancel(o.targetId, b.closedAt, 'AMBIGUOUS_SAME_BAR');
-        close(o, 'AMBIGUOUS_SAME_BAR', null, b.closedAt);
-      } else if (hitT) {
-        oms.fill(o.targetId, 1, t.target.price, b.closedAt);
-        oms.cancel(o.stopId, b.closedAt, 'OCO: target filled');
-        close(o, 'TARGET_FIRST', t.netR, b.closedAt);
-      } else if (hitS) {
-        oms.fill(o.stopId, 1, t.stop, b.closedAt);
-        oms.cancel(o.targetId, b.closedAt, 'OCO: stop filled');
-        close(o, 'STOP_FIRST', -1, b.closedAt);
+      if (fill.rule === 'LEVEL_TOUCH') touchExits(o, b);
+      else {
+        const bad = modelExits(o, b);
+        if (bad !== null) return { status: 'REFUSED' as const, reasons: bad };
       }
     }
 
@@ -253,24 +364,27 @@ export function simulate(bars: Record<string, readonly Bar[]>, cfg: BacktestConf
         refusals.push({ symbol: i.symbol, ideaId: i.ideaId, at, reasons: sub.ok ? [sub.order.reason ?? 'REJECTED'] : sub.reasons });
         continue;
       }
-      oms.fill(entryId, 1, i.entry!, at);
-      const stopId = `${i.symbol}:${i.ideaId}:stop`;
-      const targetId = `${i.symbol}:${i.ideaId}:target`;
       const risk = Math.abs(i.entry! - i.invalidation) + roundTripPerUnit;
       const trade: Trade = {
         symbol: i.symbol, ideaId: i.ideaId, side: i.side, entryAt: at, entry: i.entry!, stop: i.invalidation,
         target: i.target!, netR: i.netR!, costR: roundTripPerUnit / risk,
-        state: 'OPEN', r: null, decidedAt: null, barsRead: 0, gapMinutes: 0,
+        state: 'OPEN', r: null, decidedAt: null, barsRead: 0, gapMinutes: 0, entryFill: null, exitFill: null,
       };
       trades.push(trade);
-      open.set(i.ideaId, { trade, stopId, targetId, prevOpen: null });
-      // Exits go in after the position is on the book, so a gate that wrongly
-      // applied to them would see it and refuse them (tested).
-      const exitSide = long ? 'SELL' : 'BUY';
-      oms.submit({ clientId: stopId, symbol: i.symbol, side: exitSide, kind: 'STOP', qty: 1, price: i.invalidation, tag: `exit:${i.ideaId}` }, at);
-      oms.submit({ clientId: targetId, symbol: i.symbol, side: exitSide, kind: 'LIMIT', qty: 1, price: i.target!.price, tag: `exit:${i.ideaId}` }, at);
+      const o: Open = { trade, entryId, stopId: `${i.symbol}:${i.ideaId}:stop`, targetId: `${i.symbol}:${i.ideaId}:target`, prevOpen: null, exitsFrom: null };
+      open.set(i.ideaId, o);
+      if (fill.rule === 'LEVEL_TOUCH') {
+        oms.fill(entryId, 1, i.entry!, at);
+        trade.entryFill = { price: i.entry!, at, seenAt: at, gapped: false };
+        // Exits go in after the position is on the book, so a gate that wrongly
+        // applied to them would see it and refuse them (tested).
+        submitExits(o, at);
+      }
+      // NEXT_BAR: the MARKET entry stays working until a bar opens at or after `at`.
     }
   }
+
+  for (const o of open.values()) if (o.trade.entryFill === null) o.trade.state = 'NOT_ENTERED';
 
   return { status: 'OK' as const, trades, refusals, audit: oms.audit(), structureMethodVersion: ev.structureMethodVersion };
 }
@@ -288,7 +402,7 @@ function moments(xs: readonly number[]) {
 const suppressedReason = (decided: number) => `INSUFFICIENT_SAMPLE: ${decided} decided trades, ${MIN_PUBLISHABLE_SAMPLE} required`;
 
 export function summariseTrades(trades: readonly Trade[]) {
-  const byState: Record<TradeState, number> = { TARGET_FIRST: 0, STOP_FIRST: 0, AMBIGUOUS_SAME_BAR: 0, OPEN: 0 };
+  const byState: Record<TradeState, number> = { TARGET_FIRST: 0, STOP_FIRST: 0, AMBIGUOUS_SAME_BAR: 0, OPEN: 0, NOT_ENTERED: 0 };
   for (const t of trades) byState[t.state]++;
   const decided = byState.TARGET_FIRST + byState.STOP_FIRST;
   if (decided < MIN_PUBLISHABLE_SAMPLE) {
@@ -380,8 +494,13 @@ function run(input: BacktestInput, mode: 'EXPLORATORY' | 'PLAN_ANALYSIS' | 'HOLD
       mode,
       version: BACKTEST_ENGINE_VERSION,
       omsVersion: PAPER_OMS_VERSION,
-      fillRule: FILL_RULE,
-      scope: 'One unit per ACTIONABLE idea the risk gates admitted, filled by LEVEL_TOUCH: entry at the trigger close, exit at the level touched first. A bar touching both levels is AMBIGUOUS and carries no R. Slippage past the stop is not modelled. Untuned, versioned definitions; not evidence of an edge.',
+      fillRule: cfg.fill.rule,
+      fill: cfg.fill.rule === 'NEXT_BAR'
+        ? { ...cfg.fill, fillModelVersion: FILL_MODEL_VERSION, positionsVersion: POSITIONS_VERSION }
+        : { ...cfg.fill },
+      scope: cfg.fill.rule === 'LEVEL_TOUCH'
+        ? 'One unit per ACTIONABLE idea the risk gates admitted, filled by LEVEL_TOUCH: entry at the trigger close, exit at the level touched first. A bar touching both levels is AMBIGUOUS and carries no R. Slippage past the stop is not modelled. Untuned, versioned definitions; not evidence of an edge.'
+        : 'One unit per ACTIONABLE idea the risk gates admitted, filled by NEXT_BAR (oms/fillModel.ts): entry at the next bar\'s open plus slippage, stop at the worse of trigger and open, target at the better of limit and open (a touch counts as a fill, which is optimistic). A bar filling both exits is AMBIGUOUS and carries no R. R is realized net over the planned risk, so slippage and gaps show beyond -1R; slippage is charged on top of the round-trip cost. An entry no bar opened after is NOT_ENTERED. Untuned, versioned definitions; not evidence of an edge.',
       configHash: sha(stableStringify(input.config)),
       setupMethodVersion: SETUP_METHOD_VERSION,
       structureMethodVersion: sim.structureMethodVersion,

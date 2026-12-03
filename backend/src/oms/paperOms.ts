@@ -15,10 +15,10 @@
  * `paperOms.test.ts` scans it for that. Clock-free: every event carries the
  * instant the caller hands in, so a replay is deterministic.
  *
- * The fill price is the caller's, stated per fill. The backtester uses
- * `LEVEL_TOUCH` (an entry at the trigger close, an exit at the level touched),
- * which is the rule `research/setupOutcome.ts` grades by. Phase 5's
- * next-bar-open fill model is not built here.
+ * The fill price is the caller's, stated per fill. The backtester supplies it
+ * from `LEVEL_TOUCH` (an entry at the trigger close, an exit at the level
+ * touched, the rule `research/setupOutcome.ts` grades by) or from Phase 5's
+ * next-bar model in `fillModel.ts`; this module prices nothing itself.
  */
 
 export const PAPER_OMS_VERSION = 'paper-oms/1';
