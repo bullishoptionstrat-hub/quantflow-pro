@@ -51,9 +51,9 @@ function closed(exitPrice: number, o: Partial<TicketInput> = {}, extra: Partial<
 describe('journalBreakdown', () => {
   test('buckets by model, NONE for a missing one, and sums to the whole-journal sample', () => {
     const es = [closed(5030), closed(4990), closed(5030, { model: null as never })]
-    const b = journalBreakdown(es, 'model')
+    const b = journalBreakdown(es, 'playbook', 'LIVE')
     expect(b.buckets.map((x) => [x.key, x.measured])).toEqual([['TRAP_FADE', 2], ['NONE', 1]])
-    expect(b.measured).toBe(journalStats(es).measured)
+    expect(b.measured).toBe(journalStats(es, 'LIVE').measured)
     expect(b.buckets.reduce((a, x) => a + x.measured, 0)).toBe(b.measured)
     const tf = b.buckets[0]
     expect([tf.wins, tf.losses]).toEqual([1, 1])
@@ -64,13 +64,13 @@ describe('journalBreakdown', () => {
       ...Array.from({ length: MIN_SAMPLE }, () => closed(5030)),
       ...Array.from({ length: MIN_SAMPLE - 1 }, () => closed(4990, { symbol: 'MES' as never, spec: { ...SPEC, micro: null } as never, contract: 'MESZ6' })),
     ]
-    const b = journalBreakdown(es, 'symbol')
+    const b = journalBreakdown(es, 'symbol', 'LIVE')
     const byKey = Object.fromEntries(b.buckets.map((x) => [x.key, x]))
     expect(byKey.ES.measured).toBe(MIN_SAMPLE)
     expect(byKey.ES.rates?.winRate).toBe(1)
     expect(byKey.MES.measured).toBe(MIN_SAMPLE - 1)
     expect(byKey.MES.rates).toBeNull()
-    expect(journalStats(es).rates).not.toBeNull()
+    expect(journalStats(es, 'LIVE').rates).not.toBeNull()
   })
 
   test('open, passed and unmeasured entries are not counted', () => {
@@ -78,19 +78,19 @@ describe('journalBreakdown', () => {
     const passed = { ...closed(5030), status: 'PASSED' as const }
     const noFill = { ...closed(5030), fill: null }
     const takenWithExits = { ...closed(5030), status: 'TAKEN' as const }
-    expect(journalBreakdown([open, passed, noFill, takenWithExits], 'model').measured).toBe(0)
+    expect(journalBreakdown([open, passed, noFill, takenWithExits], 'playbook', 'LIVE').measured).toBe(0)
   })
 
   test('a closed trade with P&L but no R (filled at the stop) is not in the sample', () => {
     const atStop = { ...closed(5030), fill: { price: 4990, units: 1, at: '2026-11-09T15:05:00.000Z' } }
-    expect(journalStats([atStop]).measured).toBe(0)
-    expect(journalBreakdown([atStop], 'model').measured).toBe(0)
+    expect(journalStats([atStop], 'LIVE').measured).toBe(0)
+    expect(journalBreakdown([atStop], 'playbook', 'LIVE').measured).toBe(0)
   })
 
   test('tags overlap: one trade in several buckets, untagged in its own', () => {
     const a = closed(5030, {}, { tags: ['CHASE', 'TILT'] as never })
     const b = closed(4990)
-    const r = journalBreakdown([a, b], 'tag')
+    const r = journalBreakdown([a, b], 'tag', 'LIVE')
     expect(r.overlapping).toBe(true)
     const keys = r.buckets.map((x) => x.key).sort()
     expect(keys).toEqual(['CHASE', 'TILT', 'UNTAGGED'].sort())
@@ -98,7 +98,7 @@ describe('journalBreakdown', () => {
   })
 
   test('process buckets reflect the grade', () => {
-    const r = journalBreakdown([closed(5030), closed(5030, {}, { reviewed: false })], 'process')
+    const r = journalBreakdown([closed(5030), closed(5030, {}, { reviewed: false })], 'process', 'LIVE')
     expect(r.buckets.map((x) => x.key).sort()).toEqual(['CLEAN', 'UNREVIEWED'])
   })
 })
@@ -119,7 +119,7 @@ describe('the journal page breakdown', () => {
 
   test('the page reads the breakdown module, not its own arithmetic', () => {
     const src = readFileSync(join(__dirname, '..', 'app', 'journal', 'page.tsx'), 'utf8')
-    expect(src).toContain('journalBreakdown(entries, dim)')
+    expect(src).toContain('journalBreakdown(entries, dim, account)')
     expect(src).not.toMatch(/wins\s*\/\s*x\.measured/)
   })
 })

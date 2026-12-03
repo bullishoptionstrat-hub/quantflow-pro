@@ -41,6 +41,15 @@ export type SelfTag = typeof SELF_TAGS[number]
 
 export type AutoTag = 'TOOK_BLOCKED_TICKET' | 'OVERSIZED' | 'WIDENED_STOP' | 'SECOND_ATTEMPT'
 
+/**
+ * LIVE is a trade the trader took. PAPER is a simulated fill (the backtester's
+ * or a paper OMS's), imported so its process can be reviewed. The two are never
+ * pooled: every statistic takes the account it is over, and the ticket's gates
+ * (attempts, the stop-out lock) and the day's risk read LIVE entries only.
+ */
+export type Account = 'LIVE' | 'PAPER'
+export const ACCOUNTS: readonly Account[] = ['LIVE', 'PAPER']
+
 export interface JournalSpec { tickSize: number; tickValue: number; unit: 'contract' | 'share' }
 export interface Fill { price: number; units: number; at: string }
 export interface Exit { price: number; units: number; at: string }
@@ -63,6 +72,17 @@ export interface JournalEntry {
   emotion: string
   review: { worked: string; failed: string; nextAction: string; afterScreenshot: string }
   reviewed: boolean
+  /** Absent on a trade the trader took. Only 'PAPER' is ever written. */
+  account?: 'PAPER'
+}
+
+/** An entry without the field predates it and was entered by hand: LIVE. */
+export function accountOf(e: Pick<JournalEntry, 'account'>): Account {
+  return e.account === 'PAPER' ? 'PAPER' : 'LIVE'
+}
+
+export function entriesOf(entries: readonly JournalEntry[], account: Account): JournalEntry[] {
+  return entries.filter((e) => accountOf(e) === account)
 }
 
 export interface Realized {
@@ -116,11 +136,11 @@ export function setupKey(setupId: string): string {
 
 const wasTaken = (e: JournalEntry) => e.status === 'TAKEN' || e.status === 'CLOSED'
 
-/** Earlier taken entries with this setup ID. */
+/** Earlier taken LIVE entries with this setup ID. A paper fill is not an attempt. */
 export function priorAttempts(entries: readonly JournalEntry[], setupId: string): number {
   const k = setupKey(setupId)
   if (k === '') return 0
-  return entries.filter((e) => wasTaken(e) && setupKey(e.ticket.setupId) === k).length
+  return entries.filter((e) => accountOf(e) === 'LIVE' && wasTaken(e) && setupKey(e.ticket.setupId) === k).length
 }
 
 /** The America/New_York calendar date of an instant, or null if unreadable. */
@@ -194,7 +214,7 @@ export function autoTagsOf(e: JournalEntry, all: readonly JournalEntry[]): AutoT
   }
   const k = setupKey(e.ticket.setupId)
   const mine = e.fill ? Date.parse(e.fill.at) : Infinity
-  const earlier = all.some((o) => o.id !== e.id && wasTaken(o) && setupKey(o.ticket.setupId) === k && (() => {
+  const earlier = all.some((o) => o.id !== e.id && accountOf(o) === accountOf(e) && wasTaken(o) && setupKey(o.ticket.setupId) === k && (() => {
     const theirs = o.fill ? Date.parse(o.fill.at) : Infinity
     return theirs < mine || (theirs === mine && o.savedAt < e.savedAt)
   })())
@@ -214,13 +234,13 @@ export function evaluateEntry(e: JournalEntry, all: readonly JournalEntry[]): En
 }
 
 /**
- * Closed losing trades whose last exit fell on this ET date. A trade whose
+ * Closed losing LIVE trades whose last exit fell on this ET date. A trade whose
  * fees are not entered yet still counts when it lost before fees: fees can
  * only make a loss larger, and a lock that waits for paperwork is no lock.
  */
 export function stopOutsOn(entries: readonly JournalEntry[], dateEt: string): number {
   return entries.filter((e) => {
-    if (e.status !== 'CLOSED') return false
+    if (accountOf(e) !== 'LIVE' || e.status !== 'CLOSED') return false
     const at = closedAt(e)
     if (!at || etDate(at) !== dateEt) return false
     const gross = grossPnl(e)
@@ -233,6 +253,7 @@ export function stopOutsOn(entries: readonly JournalEntry[], dateEt: string): nu
 export interface Bucket { n: number; totalR: number }
 
 export interface JournalStats {
+  account: Account
   saved: number
   taken: number
   closed: number
@@ -249,8 +270,11 @@ export interface JournalStats {
   tagCounts: Partial<Record<AutoTag | SelfTag, number>>
 }
 
-export function journalStats(entries: readonly JournalEntry[]): JournalStats {
+/** Statistics over ONE account. There is no call that pools LIVE and PAPER. */
+export function journalStats(all: readonly JournalEntry[], account: Account): JournalStats {
+  const entries = entriesOf(all, account)
   const s: JournalStats = {
+    account,
     saved: entries.length, taken: 0, closed: 0, passed: 0, measured: 0,
     wins: 0, losses: 0, breakeven: 0, totalR: 0, rates: null,
     byProcess: { clean: { n: 0, totalR: 0 }, violation: { n: 0, totalR: 0 }, unreviewed: { n: 0, totalR: 0 } },
@@ -294,6 +318,7 @@ export function isEntry(v: unknown): v is JournalEntry {
     && (e.actualStop === null || finite(e.actualStop))
     && Array.isArray(e.tags) && e.tags.every((t) => (SELF_TAGS as readonly string[]).includes(t))
     && typeof e.reviewed === 'boolean'
+    && (e.account === undefined || e.account === 'PAPER')
     && !!e.review && typeof e.review.worked === 'string'
 }
 
