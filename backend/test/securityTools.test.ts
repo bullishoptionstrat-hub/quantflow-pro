@@ -133,6 +133,15 @@ const SHORT15 = word('qmzrh', 'vbkdl', 'wptxa');   // 15 letters, no digits
 const SHORT9 = word('kfwq', 'zjtnb');              // 9 letters
 const cats = (text: string) => classifyAssignments(text).map((a) => [a.name, a.category]);
 
+test('an angle-bracket placeholder is a template, not a finding', () => {
+  assert.deepEqual(cats([
+    line('TRADIER_TOKEN', word('<', 'token', '>'), '=', '"'),
+    line('SCHWAB_APP_SECRET', word('<', 'secret', '>'), '=', '"'),
+  ].join('\n')), [['TRADIER_TOKEN', 'template'], ['SCHWAB_APP_SECRET', 'template']]);
+  // A value that merely contains brackets is still read as a value.
+  assert.notDeepEqual(cats(line('TRADIER_TOKEN', word('<a', SHORT9, '>b'), '=', '"')), [['TRADIER_TOKEN', 'template']]);
+});
+
 test('a short or letters-only value under any credential name is listed, at low confidence', () => {
   assert.deepEqual(cats([
     line('NEXTAUTH_SECRET', SHORT15),
