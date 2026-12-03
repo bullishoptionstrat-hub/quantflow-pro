@@ -105,7 +105,7 @@ Phases 1–6 are $0 and need no user decision. Later phases name what blocks the
 - **Acceptance:** the same test families as Sweep and Reclaim.
 - **Blocked by:** the user approving the definitions, a light decision.
 
-### Phase 4: event-driven backtester ($0, no decision)
+### Phase 4: event-driven backtester ($0, no decision). **Implemented; not run on real bars.**
 - **Goal:** one engine runs a playbook bar by bar, with orders and fills through the same paper OMS code as Phase 5. Research and paper then cannot diverge (the LEAN/Nautilus idea).
 - **Deliverables:**
   - `backtest/engine.ts`, which replays imported bars through setup → risk gates → paper OMS.
@@ -115,8 +115,9 @@ Phases 1–6 are $0 and need no user decision. Later phases name what blocks the
   - A look-ahead guard (each bar prefix equals the batch run).
   - Results agree with `setupOutcome.ts` on the same ideas.
   - The holdout is untouched until the plan is frozen.
+- **Status (2026-11-19):** `backend/src/backtest/engine.ts` (`backtest-engine/1`) replays imported bars in `closedAt` order through the setup engine, pure pre-trade gates (`entryGateRefusals`: max open positions, max entries per New York date, daily realized-R loss limit, all required, no defaults), and `backend/src/oms/paperOms.ts` (`paper-oms/1`). Fill rule `LEVEL_TOUCH`, the rule `setupOutcome.ts` grades by. Acceptance, each tested on the planted-episode fixture: byte-identical rerun; every bar prefix equals the batch audit log and trades cut at that close; per-idea agreement with `setupOutcome.ts` (state, R, decidedAt, bars read, gap minutes) including AMBIGUOUS, OPEN and gaps; a holdout file is refused under a plan and read only through `runHoldoutBacktest` (FROZEN plan, `readHoldoutOnce`). Report: net R, trade list, costs, walk-forward folds, PSR/DSR (DSR only with `trials`), PBO stated NOT_APPLICABLE for one configuration, everything suppressed below n=30. 18 mutants killed; one equivalent (a redundant `tOpen` guard, removed; the loop reorder it stood in for is killed). Not wired to any route, CLI or live source. The OMS state machine, kill switch and audit log of Phase 5 exist here; its next-bar-open fill model, positions/P&L accounting and the ticket's daily-lock reuse do not.
 
-### Phase 5: paper OMS and positions ($0, no decision)
+### Phase 5: paper OMS and positions ($0, no decision). **Partly started in Phase 4 (state machine, kill switch, audit log).**
 - **Deliverables:**
   - `oms/` with an order state machine (NEW → ACCEPTED → PARTIAL → FILLED / CANCELLED / REJECTED).
   - A fill model: next-bar open plus slippage, with stops filled at worse-of.
