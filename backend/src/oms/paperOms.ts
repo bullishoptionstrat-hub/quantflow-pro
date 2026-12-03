@@ -4,7 +4,13 @@
  *
  * What is here, and nothing more:
  * - an order state machine: NEW → ACCEPTED → PARTIAL → FILLED, and
- *   CANCELLED / REJECTED, with every other transition refused;
+ *   CANCELLED / REJECTED, with every other transition refused. PARTIAL means
+ *   some but not all of the quantity has filled: it keeps working, may fill
+ *   again (PARTIAL → PARTIAL / FILLED), and a cancel or the kill switch keeps
+ *   what already filled. `paperOms.test.ts` drives every (from, to) pair of the
+ *   six states and requires the observed transitions to equal the table;
+ * - per order, the filled quantity, the remaining quantity and the
+ *   quantity-weighted average fill price (null before the first fill, never 0);
  * - a kill switch, checked before every order is accepted, that cancels every
  *   working order and refuses new ones until the OMS is discarded;
  * - pre-trade risk checks, supplied by the caller as a function, which can
@@ -21,7 +27,7 @@
  * next-bar model in `fillModel.ts`; this module prices nothing itself.
  */
 
-export const PAPER_OMS_VERSION = 'paper-oms/1';
+export const PAPER_OMS_VERSION = 'paper-oms/2';
 
 export type OrderState = 'NEW' | 'ACCEPTED' | 'PARTIAL' | 'FILLED' | 'CANCELLED' | 'REJECTED';
 export type OrderSide = 'BUY' | 'SELL';
@@ -55,6 +61,10 @@ export interface OrderRequest {
 export interface Order extends OrderRequest {
   state: OrderState;
   filledQty: number;
+  /** qty − filledQty. Zero only once FILLED; a cancelled PARTIAL keeps its unfilled rest here. */
+  remainingQty: number;
+  /** Quantity-weighted mean of this order's fills; null before the first. */
+  avgFillPrice: number | null;
   reason: string | null;
 }
 
@@ -112,7 +122,7 @@ export class PaperOms {
     if (!Number.isFinite(at)) bad.push('at: not a finite instant');
     if (bad.length > 0) return { ok: false, reasons: bad };
     if (this.orders.has(req.clientId)) return { ok: false, reasons: [`order ${req.clientId} already exists`] };
-    const o: Order = { ...req, state: 'NEW', filledQty: 0, reason: null };
+    const o: Order = { ...req, state: 'NEW', filledQty: 0, remainingQty: req.qty, avgFillPrice: null, reason: null };
     this.orders.set(o.clientId, o);
     this.append({ at, type: 'SUBMIT', clientId: o.clientId, request: { ...req } });
     if (this.killed !== null) {
@@ -131,7 +141,9 @@ export class PaperOms {
     if (o.state !== 'ACCEPTED' && o.state !== 'PARTIAL') return { ok: false, reasons: [`order ${clientId} is ${o.state}; only a working order fills`] };
     if (!Number.isInteger(qty) || qty <= 0 || qty > o.qty - o.filledQty) return { ok: false, reasons: [`fill qty ${qty} is not within the ${o.qty - o.filledQty} remaining`] };
     if (!Number.isFinite(price) || price <= 0) return { ok: false, reasons: ['fill price must be finite and positive'] };
+    o.avgFillPrice = o.avgFillPrice === null ? price : (o.avgFillPrice * o.filledQty + price * qty) / (o.filledQty + qty);
     o.filledQty += qty;
+    o.remainingQty = o.qty - o.filledQty;
     this.append({ at, type: 'FILL', clientId, qty, price });
     this.move(o, o.filledQty === o.qty ? 'FILLED' : 'PARTIAL', at, null);
     return { ok: true, order: { ...o } };
