@@ -76,7 +76,7 @@ router.post('/preflight', (req: Request, res: Response) => {
 
 /**
  * POST /api/setups/structure — the structure engine's events over uploaded
- * bars. Body { config: { symbol, pairSymbol?, timestampMarks, params? }, csv }.
+ * bars. Body { config: { symbol, pairSymbol?, timestampMarks, params?, overlay? }, csv }.
  * Calls `runStructureReplay`, the function `research:structure-replay` calls.
  * Same tier, body cap and rate bucket as /replay: it runs the engine per call.
  * Read-only: nothing is decided, graded or stored.

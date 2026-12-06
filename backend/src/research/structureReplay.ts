@@ -15,6 +15,23 @@ import { importBarsCsv, BarDataset, TimestampMarks } from '../market/barImport';
 import { analyse, STRUCTURE_RULES_VERSION, DEFAULT_PARAMS } from '../structure';
 import type { StructureParams } from '../structure/params';
 import { stableStringify } from './setupReplay';
+import {
+  detectOrderFlow, orderFlowParamRefusals, orderFlowMethodVersionOf, resolveOrderFlowParams,
+  DEFAULT_ORDER_FLOW_PARAMS, ORDER_FLOW_RULES_VERSION,
+} from '../structure/orderFlow';
+import { detectProfiles, profileMethodVersionOf, resolveProfileParams, PROFILE_RULES_VERSION } from '../structure/profile';
+
+/**
+ * The order-flow overlay: VWAP with σ bands, CVD under both delta proxies, and
+ * the session profile (POC, value area, initial balance). Requested by naming
+ * it in the config. `binSize` has no default — no single bin width fits every
+ * instrument — so a request without one is refused, never filled in. Every
+ * number in it is an OHLCV proxy: a bar records no aggressor.
+ */
+export interface StructureOverlayConfig {
+  binSize: number;
+  bandMultiples?: number[];
+}
 
 export interface StructureReplayConfig {
   symbol: string;
@@ -22,6 +39,8 @@ export interface StructureReplayConfig {
   pairSymbol?: string;
   timestampMarks: TimestampMarks;
   params?: Partial<StructureParams>;
+  /** Absent means the overlay is not computed, and the report says so. */
+  overlay?: StructureOverlayConfig;
 }
 
 export type StructureReplayResult = { status: 'OK'; report: Record<string, unknown> } | { status: 'REFUSED'; reasons: string[] };
@@ -33,12 +52,27 @@ export function structureConfigRefusals(c: unknown): string[] {
   if (c === null || typeof c !== 'object' || Array.isArray(c)) return ['config: not an object'];
   const o = c as Record<string, unknown>;
   const r: string[] = [];
-  for (const k of Object.keys(o)) if (!['symbol', 'pairSymbol', 'timestampMarks', 'params'].includes(k)) r.push(`config.${k}: unknown field`);
+  for (const k of Object.keys(o)) if (!['symbol', 'pairSymbol', 'timestampMarks', 'params', 'overlay'].includes(k)) r.push(`config.${k}: unknown field`);
   if (typeof o.symbol !== 'string' || !SYMBOL.test(o.symbol)) r.push('config.symbol: a symbol is required');
   if (o.pairSymbol !== undefined && (typeof o.pairSymbol !== 'string' || !SYMBOL.test(o.pairSymbol))) r.push('config.pairSymbol: must be a symbol when present');
   if (o.pairSymbol !== undefined && o.pairSymbol === o.symbol) r.push('config.pairSymbol: must differ from config.symbol');
   if (o.timestampMarks !== 'OPEN' && o.timestampMarks !== 'CLOSE') r.push('config.timestampMarks: must be OPEN or CLOSE (no default)');
   if (o.params !== undefined && (o.params === null || typeof o.params !== 'object' || Array.isArray(o.params))) r.push('config.params: must be an object when present');
+  if (o.overlay !== undefined) r.push(...overlayConfigRefusals(o.overlay));
+  return r;
+}
+
+export function overlayConfigRefusals(v: unknown): string[] {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return ['config.overlay: must be an object when present'];
+  const o = v as Record<string, unknown>;
+  const r: string[] = [];
+  for (const k of Object.keys(o)) if (k !== 'binSize' && k !== 'bandMultiples') r.push(`config.overlay.${k}: unknown field`);
+  if (o.binSize === undefined) {
+    r.push('config.overlay.binSize: required when the overlay is requested (no default fits every instrument)');
+    return r;
+  }
+  const params = { binSize: o.binSize as number, bandMultiples: (o.bandMultiples ?? DEFAULT_ORDER_FLOW_PARAMS.bandMultiples) as number[] };
+  r.push(...orderFlowParamRefusals(params).map((x) => `config.overlay: ${x}`));
   return r;
 }
 
@@ -79,6 +113,24 @@ export function runStructureReplay(input: { config: unknown; csv: Record<string,
 
   const notComputed: { name: string; status: 'UNMEASURABLE'; reason: string }[] = r.notComputed.map((n) => ({ ...n }));
   if (pair === undefined) notComputed.push({ name: 'SMT', status: 'UNMEASURABLE', reason: 'No pair file was supplied, so no SMT event can appear.' });
+  if (cfg.overlay === undefined) notComputed.push({ name: 'ORDER_FLOW_OVERLAY', status: 'UNMEASURABLE', reason: 'The overlay was not requested; it needs a bin size, which has no default.' });
+  let overlay: Record<string, unknown> | null = null;
+  if (cfg.overlay !== undefined) {
+    const of = resolveOrderFlowParams({ binSize: cfg.overlay.binSize, ...(cfg.overlay.bandMultiples !== undefined ? { bandMultiples: cfg.overlay.bandMultiples } : {}) });
+    const pp = resolveProfileParams({ binSize: cfg.overlay.binSize });
+    overlay = {
+      proxy: 'OHLCV_PROXY',
+      scope: 'OHLCV proxies over the imported bars: session VWAP with σ bands, cumulative delta under two proxies (TICK_RULE, CLOSE_LOCATION), and the session profile (POC, value area, initial balance). A bar records no aggressor, so none of this is buying or selling volume. Every event becomes drawable at its own knownAt; a session profile is known only when its session closes. Untuned; no measured predictive value.',
+      binSize: of.binSize,
+      bandMultiples: of.bandMultiples,
+      orderFlowRulesVersion: ORDER_FLOW_RULES_VERSION,
+      orderFlowMethodVersion: orderFlowMethodVersionOf(of),
+      profileRulesVersion: PROFILE_RULES_VERSION,
+      profileMethodVersion: profileMethodVersionOf(pp),
+      orderFlow: detectOrderFlow(own.bars, of),
+      profile: detectProfiles(own.bars, pp),
+    };
+  }
 
   return {
     status: 'OK',
@@ -97,6 +149,7 @@ export function runStructureReplay(input: { config: unknown; csv: Record<string,
       counts: { events: r.events.length, byKind },
       notComputed,
       events: r.events,
+      overlay,
       // The primary symbol's closed bars, so a chart can draw what the engine read.
       // Every bar here has closed; no forming bar is ever published.
       bars: own.bars.map((b) => ({ tOpen: b.tOpen, closedAt: b.closedAt, o: b.o, h: b.h, l: b.l, c: b.c })),

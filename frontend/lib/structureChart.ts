@@ -96,3 +96,113 @@ export function chartModel(rawBars: unknown, events: ChartEvent[], cursor: numbe
   }
   return { bars, overlays, unreadableBars, unplacedEvents: unplaced, cursor: at }
 }
+
+// ── The order-flow overlay ──────────────────────────────────────────────────
+//
+// The same look-ahead rules, applied to the report's `overlay`: a per-bar value
+// (VWAP, a band, a CVD) is drawn at the bar that closed at its `knownAt` and
+// only once the cursor has reached it; a session profile (POC, value area) is
+// drawn from the close that resolved the session, the initial balance from the
+// close that ended it. A null is a gap in the line, never a zero. Every element
+// is labelled `OHLCV PROXY`: a bar records no aggressor, so none of this is
+// buying or selling volume.
+
+export const PROXY_LABEL = 'OHLCV PROXY'
+
+export interface Pt { x: number; v: number }
+export interface Series { id: string; label: string; segments: Pt[][] }
+export interface FlowLevel { id: string; kind: 'POC' | 'VAH' | 'VAL' | 'IB_HIGH' | 'IB_LOW'; knownAt: number; x: number; price: number; label: string }
+export interface FlowOverlayModel {
+  price: Series[]
+  cvd: Series[]
+  levels: FlowLevel[]
+  /** Overlay events whose knownAt matched no drawn bar. */
+  unplaced: number
+  /** Profiles that used TPO because a bar in the session carried no volume. */
+  tpoFallbacks: number
+}
+
+const rec = (v: unknown): Record<string, unknown> | null => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+const fmtMult = (m: number) => `${m}σ`
+
+class SeriesBuilder {
+  segments: Pt[][] = []
+  private cur: Pt[] = []
+  private lastX = -2
+  private lastSession: unknown = undefined
+  constructor(readonly id: string, readonly label: string) {}
+  push(x: number, v: number | null, session: unknown) {
+    if (v === null || x !== this.lastX + 1 || session !== this.lastSession) this.end()
+    if (v !== null) this.cur.push({ x, v })
+    this.lastX = x; this.lastSession = session
+  }
+  end() { if (this.cur.length > 0) this.segments.push(this.cur); this.cur = [] }
+  done(): Series { this.end(); return { id: this.id, label: this.label, segments: this.segments } }
+}
+
+/**
+ * `bars` are the bars drawn at the cursor (`chartModel(...).bars`); `cursor` is
+ * that model's cursor. Anything past the cursor is not drawn.
+ */
+export function flowOverlayModel(overlay: unknown, bars: ChartBar[], cursor: number | null): FlowOverlayModel | null {
+  const o = rec(overlay)
+  if (o === null) return null
+  const index = new Map(bars.map((b, i) => [b.closedAt, i]))
+  const visible = (e: Record<string, unknown>) => cursor !== null && fin(e.knownAt) && e.knownAt <= cursor
+  let unplaced = 0, tpoFallbacks = 0
+
+  const mults = arr(o.bandMultiples).filter(fin)
+  const vwap = new SeriesBuilder('VWAP', `VWAP · ${PROXY_LABEL}`)
+  const bandB = new Map<number, { up: SeriesBuilder; lo: SeriesBuilder }>()
+  for (const m of mults) bandB.set(m, { up: new SeriesBuilder(`VWAP+${m}`, `VWAP +${fmtMult(m)} · ${PROXY_LABEL}`), lo: new SeriesBuilder(`VWAP-${m}`, `VWAP −${fmtMult(m)} · ${PROXY_LABEL}`) })
+  const cvdTick = new SeriesBuilder('CVD_TICK_RULE', `CVD TICK_RULE · ${PROXY_LABEL}`)
+  const cvdLoc = new SeriesBuilder('CVD_CLOSE_LOCATION', `CVD CLOSE_LOCATION · ${PROXY_LABEL}`)
+
+  const flows = arr(o.orderFlow).map(rec).filter((e): e is Record<string, unknown> => e !== null && e.kind === 'ORDER_FLOW_BAR' && visible(e))
+  flows.sort((a, b) => (a.knownAt as number) - (b.knownAt as number))
+  for (const e of flows) {
+    const x = index.get(e.knownAt as number)
+    if (x === undefined) { unplaced++; continue }
+    const s = e.sessionDate
+    vwap.push(x, fin(e.vwap) ? e.vwap : null, s)
+    const bands = arr(e.bands).map(rec)
+    for (const [m, b] of Array.from(bandB)) {
+      const band = bands.find((q) => q !== null && q.multiple === m)
+      b.up.push(x, band && fin(band.upper) ? band.upper : null, s)
+      b.lo.push(x, band && fin(band.lower) ? band.lower : null, s)
+    }
+    const cvd = rec(e.cvd)
+    cvdTick.push(x, cvd && fin(cvd.tickRule) ? cvd.tickRule : null, s)
+    cvdLoc.push(x, cvd && fin(cvd.closeLocation) ? cvd.closeLocation : null, s)
+  }
+
+  const levels: FlowLevel[] = []
+  for (const e of arr(o.profile).map(rec)) {
+    if (e === null || !visible(e)) continue
+    const at = e.knownAt as number
+    const x = index.get(at)
+    const add = (kind: FlowLevel['kind'], price: unknown, basis: string) => {
+      if (!fin(price)) return
+      if (x === undefined) { unplaced++; return }
+      levels.push({ id: `${e.id}:${kind}`, kind, knownAt: at, x, price, label: `${kind.replace('_', ' ')}${basis} · ${PROXY_LABEL}` })
+    }
+    if (e.kind === 'SESSION_PROFILE') {
+      const vol = rec(e.volume)
+      const va = vol ?? rec(e.tpo)
+      if (vol === null) tpoFallbacks++
+      if (va === null) continue
+      const basis = vol !== null ? ' (VOL)' : ' (TPO)'
+      add('POC', va.poc, basis); add('VAH', va.vah, basis); add('VAL', va.val, basis)
+    } else if (e.kind === 'INITIAL_BALANCE') {
+      const ib = rec(e.ib)
+      if (ib === null) continue
+      const basis = ib.status === 'COMPLETE' ? '' : ' (INCOMPLETE)'
+      add('IB_HIGH', ib.high, basis); add('IB_LOW', ib.low, basis)
+    }
+  }
+
+  const price = [vwap.done()]
+  for (const b of Array.from(bandB.values())) price.push(b.up.done(), b.lo.done())
+  return { price, cvd: [cvdTick.done(), cvdLoc.done()], levels, unplaced, tpoFallbacks }
+}
