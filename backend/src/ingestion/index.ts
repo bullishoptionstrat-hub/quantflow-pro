@@ -77,6 +77,7 @@ import {
 } from './connectors/fred';
 import { startTreasury, onTreasuryHealth, getTreasuryDebt } from './connectors/treasury';
 import { startCftc, onCftcHealth, getCotReports } from './connectors/cftc';
+import { startEia, onEiaHealth, getEiaReadings } from './connectors/eia';
 import {
   startReddit, onRedditSentiment,
   getRedditSentiment, getSymbolSentiment,
@@ -696,6 +697,7 @@ export const CONNECTOR_CREDENTIALS: Readonly<Record<string, readonly string[]>> 
   newsapi: ['NEWS_API_KEY'],
   eventregistry: ['EVENT_REGISTRY_API_KEY'],
   fred: ['FRED_API_KEY'],
+  eia: ['EIA_API_KEY'],
   reddit: ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET'],
   // Keyless by design.
   coingecko: [],
@@ -909,6 +911,7 @@ export function startIngestion(io: any): void {
   };
   onTreasuryHealth((h) => reportCycle('treasury', h));
   onCftcHealth((h) => reportCycle('cftc', h));
+  onEiaHealth((h) => reportCycle('eia', h));
   onRedditSentiment((s) => {
     if (ioInstance) ioInstance.emit('sentiment_update', s);
   });
@@ -950,6 +953,7 @@ export function startIngestion(io: any): void {
     startConnector('stooq', startStooq),
     startConnector('treasury', startTreasury),
     startConnector('cftc', startCftc),
+    startConnector('eia', startEia),
   ]).then(() => {
     // Count what is actually contributing. The old tally counted resolved
     // promises, which included every connector that had returned early for a
@@ -2144,4 +2148,4 @@ function startOcc(): void {
   setInterval(cycle, 300_000).unref();
 }
 
-export { getTreasuryDebt, getCotReports };
+export { getTreasuryDebt, getCotReports, getEiaReadings };
