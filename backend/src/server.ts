@@ -45,6 +45,8 @@ import gexRouter from './routes/gex';
 import chainRouter from './routes/chain';
 import healthRouter from './routes/health';
 import trackRecordRouter from './routes/trackRecord';
+import ledgerRouter from './routes/ledger';
+import { initLedgerStore } from './ledger';
 import backtestRouter from './routes/backtest';
 import macroRouter from './routes/macro';
 import sentimentRouter from './routes/sentiment';
@@ -121,6 +123,9 @@ app.use('/api/track-record', limitDemoTraffic, requireAuthOrDemo, trackRecordRou
 // to a scanner filter — no per-call cost and no entitled vendor data — so it
 // sits on the same demo-capable tier.
 app.use('/api/backtest', limitDemoTraffic, requireAuthOrDemo, backtestRouter);
+// The level ledger publishes sample-gated aggregates only, at no per-call cost.
+initLedgerStore();
+app.use('/api/ledger', limitDemoTraffic, requireAuthOrDemo, ledgerRouter);
 
 // Never demo-accessible: paid chain data.
 app.use('/api/chain', requireAuth, chainRouter);
