@@ -343,7 +343,7 @@ export default function TicketPage() {
 
       {/* Context beside the ticket, never inside it: nothing from this panel
           reaches `input` or `evaluateTicket`. */}
-      <GexContextPanel symbol={symbol} />
+      <GexContextPanel symbol={symbol} nowMinutesEt={clock?.nowMinutesEt ?? null} />
 
       <Panel title="Gates" code="TRADER INPUT · MEASURED">
         <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 10 }}>

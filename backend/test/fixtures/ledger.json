@@ -1,0 +1,164 @@
+{
+  "disclaimer": "Descriptive measurement of the levels this deployment published, over the windows it could grade. Not a forecast and not a trade signal; the level definitions are untuned hypotheses.",
+  "grading": {
+    "barSource": null,
+    "reason": "No intraday bar source is configured, so no level can be graded. Levels may be published; each waits as pending, and nothing is graded from a guess."
+  },
+  "method": {
+    "hypothesis": "research/hypotheses/L-001-level-ledger.md",
+    "methodVersion": "level-ledger-rules/1:ee11376e82ab6f52",
+    "params": {
+      "barMinutes": 1,
+      "breakTicks": 10,
+      "touchTicks": 2,
+      "windowMinutes": 60
+    },
+    "rulesVersion": "level-ledger-rules/1"
+  },
+  "minSample": 30,
+  "recentMisses": [
+    {
+      "breakAt": 1767727920000,
+      "eventId": "e6fe0ffd0e87530b6fc4e8446fbe26e85df4541806f3480ee7ec16a215ad7774",
+      "knownAt": 1767726660000,
+      "levelType": "PUT_WALL",
+      "price": 589.89,
+      "side": "SUPPORT",
+      "symbol": "SPY"
+    },
+    {
+      "breakAt": 1767727800000,
+      "eventId": "486523b0a84c02f3a7b9e900e8bccd6f81c6d37803a48b354fdd51fe26c428d7",
+      "knownAt": 1767726600000,
+      "levelType": "PUT_WALL",
+      "price": 589.9,
+      "side": "SUPPORT",
+      "symbol": "SPY"
+    },
+    {
+      "breakAt": 1767727680000,
+      "eventId": "9f6806a92cfddbc60c5464a7102058c57bb319578ed0c7cc3eb051c820a4037d",
+      "knownAt": 1767726540000,
+      "levelType": "PUT_WALL",
+      "price": 589.91,
+      "side": "SUPPORT",
+      "symbol": "SPY"
+    },
+    {
+      "breakAt": 1767727560000,
+      "eventId": "b7e04531f53d68805772d25f95045d0c880bb6fd834552f4d6804b5e165570c9",
+      "knownAt": 1767726480000,
+      "levelType": "PUT_WALL",
+      "price": 589.92,
+      "side": "SUPPORT",
+      "symbol": "SPY"
+    },
+    {
+      "breakAt": 1767727440000,
+      "eventId": "3cb8f9e074082f9361599ed895e00370cb17137a528bc4f97fe7618f10a6eae5",
+      "knownAt": 1767726420000,
+      "levelType": "PUT_WALL",
+      "price": 589.93,
+      "side": "SUPPORT",
+      "symbol": "SPY"
+    },
+    {
+      "breakAt": 1767715680000,
+      "eventId": "7730820e32e303963419a198e272ca7504908926d9bc5fc98d4e3baf9fb810be",
+      "knownAt": 1767713340000,
+      "levelType": "CALL_WALL",
+      "price": 600.29,
+      "side": "RESISTANCE",
+      "symbol": "SPY"
+    },
+    {
+      "breakAt": 1767715560000,
+      "eventId": "7599c568527fc105fa2ce446559090babaed6d797333e7d111d6ea7f793eb764",
+      "knownAt": 1767713280000,
+      "levelType": "CALL_WALL",
+      "price": 600.28,
+      "side": "RESISTANCE",
+      "symbol": "SPY"
+    },
+    {
+      "breakAt": 1767715440000,
+      "eventId": "470a066987f3744723f727fd65a760a6f648b183ba03bd4293edc991218d759e",
+      "knownAt": 1767713220000,
+      "levelType": "CALL_WALL",
+      "price": 600.27,
+      "side": "RESISTANCE",
+      "symbol": "SPY"
+    },
+    {
+      "breakAt": 1767715320000,
+      "eventId": "d8195d03d587c7f1c81c2bfd2b07002ff5aa0db8d91adaa103750d7c24d445f2",
+      "knownAt": 1767713160000,
+      "levelType": "CALL_WALL",
+      "price": 600.26,
+      "side": "RESISTANCE",
+      "symbol": "SPY"
+    },
+    {
+      "breakAt": 1767715200000,
+      "eventId": "5580526d1a9b746b793c5283cc5edf5be988f7b53ec099889de58e1d11986774",
+      "knownAt": 1767713100000,
+      "levelType": "CALL_WALL",
+      "price": 600.25,
+      "side": "RESISTANCE",
+      "symbol": "SPY"
+    }
+  ],
+  "rows": [
+    {
+      "broke": 9,
+      "gaps": 2,
+      "held": 21,
+      "holdRate": 0.7,
+      "killzone": "NY_AM",
+      "levelType": "CALL_WALL",
+      "methodVersion": "level-ledger-rules/1:ee11376e82ab6f52",
+      "minSample": 30,
+      "missingMinutes": 4,
+      "n": 30,
+      "pending": 0,
+      "published": 36,
+      "suppressed": null,
+      "symbol": "SPY",
+      "untested": 4,
+      "wilson95": {
+        "high": 0.8333525173175619,
+        "low": 0.5212421254128504
+      },
+      "windowMinutes": 60
+    },
+    {
+      "broke": 5,
+      "gaps": 0,
+      "held": 7,
+      "holdRate": null,
+      "killzone": "NY_PM",
+      "levelType": "PUT_WALL",
+      "methodVersion": "level-ledger-rules/1:ee11376e82ab6f52",
+      "minSample": 30,
+      "missingMinutes": 0,
+      "n": 12,
+      "pending": 3,
+      "published": 15,
+      "suppressed": "INSUFFICIENT_SAMPLE: n=12 of 30 — no rate yet",
+      "symbol": "SPY",
+      "untested": 0,
+      "wilson95": null,
+      "windowMinutes": 60
+    }
+  ],
+  "store": {
+    "kind": "memory",
+    "reason": "SUPABASE_URL / SUPABASE_SERVICE_KEY are not set, so the ledger is in-memory and is LOST on every restart."
+  },
+  "totals": {
+    "gaps": 2,
+    "graded": 48,
+    "pending": 3,
+    "published": 51
+  }
+}
