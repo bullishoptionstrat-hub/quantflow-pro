@@ -17,8 +17,9 @@ import { createHash } from 'node:crypto';
 import { importBarsCsv } from '../src/market/barImport';
 import type { Bar } from '../src/market/bar';
 import {
-  runBacktest, runHoldoutBacktest, simulate, entryGateRefusals, walkForwardSection, summariseTrades, backtestConfigRefusals, type Trade, type BacktestConfig,
+  runBacktest, runHoldoutBacktest, simulate, entryGateRefusals, isStopOut, walkForwardSection, summariseTrades, backtestConfigRefusals, type Trade, type BacktestConfig,
 } from '../src/backtest/engine';
+import { STOP_OUT_LOCK } from '../src/oms/dailyLock';
 import { runSetupReplay, stableStringify } from '../src/research/setupReplay';
 
 const FIX = join(__dirname, 'fixtures', 'bars');
@@ -260,6 +261,37 @@ test('entry gates at their boundaries: exactly -limit realized refuses, a loss d
   assert.match(entryGateRefusals(three, 0, lim, at).join(), /MAX_TRADES_PER_DAY: 3/);
   assert.deepEqual(entryGateRefusals(three.slice(0, 2), 0, lim, at), []);
   assert.match(entryGateRefusals([], 0, lim, Number.NaN).join(), /TRADING_DATE_UNREADABLE/);
+});
+
+test('the ticket\'s stop-out lock: two stop-outs decided today refuse an entry; one, a later one, or yesterday\'s do not', () => {
+  const at = Date.parse('2026-01-07T17:00:00Z');
+  // Loose loss and trade limits, so only the stop-out lock can refuse.
+  const lim = { maxOpenPositions: 5, maxTradesPerDay: 10, dailyLossLimitR: 100 };
+  const t = (state: Trade['state'], r: number | null, entryAt: number, decidedAt: number | null): Trade => ({ ...mk(state, r, entryAt), decidedAt });
+  const early = at - 3_600_000;
+  const loss = (d: number) => t('STOP_FIRST', -1, d - 60_000, d);
+  assert.equal(STOP_OUT_LOCK, 2, 'the lock threshold is the ticket\'s constant');
+  assert.match(entryGateRefusals([loss(early), loss(early + 1)], 0, lim, at).join(), /DAILY_LOCK: 2 losing trades today/);
+  assert.deepEqual(entryGateRefusals([loss(early)], 0, lim, at), [], 'one stop-out locked the day');
+  assert.deepEqual(entryGateRefusals([loss(early), loss(at + 60_000)], 0, lim, at), [], 'a stop-out decided after the entry instant was counted');
+  const yesterday = at - 86_400_000;
+  assert.deepEqual(entryGateRefusals([loss(yesterday), loss(early)], 0, lim, at), [], 'a stop-out on another date was counted');
+  assert.deepEqual(entryGateRefusals([loss(early), t('OPEN', null, early, null)], 0, lim, at), [], 'an undecided trade was counted');
+  assert.deepEqual(entryGateRefusals([loss(early), t('TARGET_FIRST', 2, early, early + 1)], 0, lim, at), [], 'a win was counted as a stop-out');
+  // A bar that touched both levels cannot say which came first; it counts.
+  assert.match(entryGateRefusals([loss(early), t('AMBIGUOUS_SAME_BAR', null, early, early + 1)], 0, lim, at).join(), /DAILY_LOCK: 2/);
+  // NEXT_BAR losses can exceed -1R and still count once each.
+  assert.match(entryGateRefusals([t('STOP_FIRST', -1.4, early, early + 1), t('STOP_FIRST', -0.2, early, early + 2)], 0, lim, at).join(), /DAILY_LOCK: 2/);
+});
+
+test('isStopOut: a loss or a both-touched bar is a stop-out; a win, a scratch and an undecided trade are not', () => {
+  const at = Date.parse('2026-01-07T17:00:00Z');
+  assert.equal(isStopOut(mk('STOP_FIRST', -1, at)), true);
+  assert.equal(isStopOut(mk('AMBIGUOUS_SAME_BAR', null, at)), true);
+  assert.equal(isStopOut(mk('TARGET_FIRST', 2, at)), false);
+  assert.equal(isStopOut(mk('OPEN', null, at)), false);
+  assert.equal(isStopOut(mk('NOT_ENTERED', null, at)), false);
+  assert.equal(isStopOut({ ...mk('TARGET_FIRST', 0, at) }), false, 'a scratch at 0R is not a loss');
 });
 
 test('agrees on gaps: a missing minute right after the entry, and one later, both count', () => {

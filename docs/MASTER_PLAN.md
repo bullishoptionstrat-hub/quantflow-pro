@@ -130,7 +130,7 @@ Phases 1–6 are $0 and need no user decision. Later phases name what blocks the
   - The kill switch is checked before every order.
   - No code path reaches a broker.
 - **Storage:** in-memory first. Durable storage needs a migration (Phase 7).
-- **Status (2026-12-03):** `oms/fillModel.ts` (`fill-model/1`: next-bar open + slippage, stops worse-of, limits better-of) and `oms/positions.ts` (`positions/1`: average price, realized P&L, fees null until stated, R from stated risk) are built and tested, 18/18 mutants killed. Not done: wiring them into `backtest/engine.ts`, and a backend risk check reusing the ticket's daily lock (that logic lives in `frontend/lib/tradeTicket.ts`; sharing it needs a byte-identical copy like `costModel.ts`).
+- **Status (2026-12-03):** `oms/fillModel.ts` (`fill-model/1`: next-bar open + slippage, stops worse-of, limits better-of) and `oms/positions.ts` (`positions/1`: average price, realized P&L, fees null until stated, R from stated risk) are built and tested, 18/18 mutants killed. Both are wired into `backtest/engine.ts` (`fill.rule: 'NEXT_BAR'`). The ticket's daily lock is `oms/dailyLock.ts`, held to `frontend/lib/tradeTicket.ts` by `omsDailyLock.test.ts`, and its stop-out half runs in the backtester's entry gates (`backtest-engine/3`, 2026-12-06). Phase 5's deliverables are built; none is reachable from a route.
 
 ### Phase 6: journal and analytics depth ($0, no decision)
 - **Deliverables:**
