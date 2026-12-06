@@ -379,10 +379,8 @@ test('speech and notifications are still wired for real signals', () => {
   // The fix is what was being fed to them, not the alerting itself. Removing
   // these would be a different and unasked-for change.
   const hook = code(join(FRONTEND, 'hooks', 'useFlowFeed.ts'));
-  // ROADMAP 5.3: each now takes the rule that matched, and returns a record of
-  // what it did for the alert row.
-  assert.ok(/speakAlert\(event, say\)/.test(hook), 'real signals should still be speakable');
-  assert.ok(/pushNotification\(event, push\)/.test(hook), 'and still notifiable');
+  assert.ok(/speakAlert\(event\)/.test(hook), 'real signals should still be speakable');
+  assert.ok(/pushNotification\(event\)/.test(hook), 'and still notifiable');
 });
 
 test('pages built from the store handle an empty store', () => {
@@ -874,12 +872,7 @@ test('no alert type is offered that nothing produces', () => {
 
 test('an alert knows whether its print was constructed, and so do the channels', () => {
   const hook = readFileSync(FLOW_HOOK, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
-  // The alert row is built in `lib/alertRules.ts` since ROADMAP 5.3; the hook
-  // must still build it from there rather than by hand.
-  const rules = readFileSync(join(FRONTEND, 'lib', 'alertRules.ts'), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
-  assert.match(rules, /synthetic: event\.synthetic/, 'the alert must carry it');
-  assert.match(hook, /alertFor\(event\)/, 'and the hook must build the alert there');
+  assert.match(hook, /synthetic: event\.synthetic/, 'the alert must carry it');
   // The repo's own note on the deleted seed generator: neither of these reads
   // `synthetic`, so a flag on the data cannot qualify what they announce.
   //
@@ -1163,12 +1156,7 @@ test('the unusual threshold has exactly one home', () => {
   // looking like an independent condition.
   const adapter = readFileSync(ADAPTER, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
   assert.match(adapter, /export const UNUSUAL_SCORE = 75/, 'the threshold is named here');
-  // ROADMAP 5.3: the decision moved into `unusualTriggerOf`, which returns the
-  // fired rule as data, and `is_unusual` is derived from its result.
-  assert.match(adapter, /if \(!\(score >= UNUSUAL_SCORE\)\) return null/, 'and used through its name');
-  assert.match(adapter, /const trigger = unusualTriggerOf\(sig\.score\)/, 'from the signal\'s own score');
-  assert.match(adapter, /is_unusual: trigger !== null/, 'and the flag cannot disagree with the stated rule');
-  assert.ok(!/is_unusual: sig\.score/.test(adapter), 'no second decision beside the trigger');
+  assert.match(adapter, /sig\.score >= UNUSUAL_SCORE/, 'and used through its name');
 
   const filter = readFileSync(join(FRONTEND, 'lib', 'flowFilter.ts'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');

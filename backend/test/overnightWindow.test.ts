@@ -90,7 +90,8 @@ test('a walk that reaches past the calendar is UNKNOWN, never stretched', () => 
 });
 
 test('a date outside coverage is UNKNOWN', () => {
-  const w = overnightWindowAt(Date.parse('2027-01-05T13:00:00Z'));
+  // 2028, not 2027: the calendar has covered 2027 since 2026-11-06.
+  const w = overnightWindowAt(Date.parse('2028-01-05T13:00:00Z'));
   assert.equal(w.state, 'UNKNOWN');
 });
 
