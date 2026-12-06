@@ -61,8 +61,10 @@ import { readHoldoutOnce } from '../research/holdoutLock';
 import { PaperOms, PAPER_OMS_VERSION, type OrderRequest } from '../oms/paperOms';
 import { nextBarFill, fillCostRefusals, FILL_MODEL_VERSION, type FillOrder } from '../oms/fillModel';
 import { PositionLedger, POSITIONS_VERSION } from '../oms/positions';
+import { dailyLockReasons } from '../oms/dailyLock';
 
-export const BACKTEST_ENGINE_VERSION = 'backtest-engine/2';
+/** /3: the entry gates add the ticket's stop-out lock (`oms/dailyLock.ts`). */
+export const BACKTEST_ENGINE_VERSION = 'backtest-engine/3';
 export const FILL_RULES = ['LEVEL_TOUCH', 'NEXT_BAR'] as const;
 export type FillRule = typeof FILL_RULES[number];
 
@@ -199,10 +201,28 @@ function ideasFor(bars: Record<string, readonly Bar[]>, cfg: BacktestConfig, rou
 }
 
 /**
+ * Whether a decided trade counts as a stop-out for the daily lock: a loss, or
+ * a bar that touched both the stop and the target. The ticket counts closed
+ * losing trades (`frontend/lib/journal.ts` `stopOutsOn`); an AMBIGUOUS_SAME_BAR
+ * trade touched its stop and the bar cannot say which level came first, so it
+ * is counted. Assuming the target came first would only ever loosen the lock.
+ */
+export function isStopOut(t: Trade): boolean {
+  return (t.r !== null && t.r < 0) || t.state === 'AMBIGUOUS_SAME_BAR';
+}
+
+/**
  * The pre-trade gates on an entry, as a pure function of what is known at
- * `at`: positions open now, entries already made on this New York date, and
- * R realized on this date by trades decided at or before `at`. Each can only
- * refuse. Exits never pass through here.
+ * `at`: positions open now, entries already made on this New York date, R
+ * realized on this date by trades decided at or before `at`, and stop-outs
+ * decided on this date at or before `at`. Each can only refuse. Exits never
+ * pass through here.
+ *
+ * The stop-out lock is the ticket's rule, run through `oms/dailyLock.ts`
+ * (`STOP_OUT_LOCK`, held to the ticket by `omsDailyLock.test.ts`). Its loss
+ * and attempt limits are passed as unwritten (null) because this engine
+ * already enforces both in R with `dailyLossLimitR` and `maxTradesPerDay`;
+ * passing them again would state the same refusal twice.
  */
 export function entryGateRefusals(trades: readonly Trade[], openCount: number, lim: RiskLimits, at: number): string[] {
   const out: string[] = [];
@@ -212,8 +232,14 @@ export function entryGateRefusals(trades: readonly Trade[], openCount: number, l
   const today = trades.filter((t) => marketDateOf(t.entryAt) === day).length;
   if (today >= lim.maxTradesPerDay) out.push(`MAX_TRADES_PER_DAY: ${today} today, limit ${lim.maxTradesPerDay}`);
   let realized = 0;
-  for (const t of trades) if (t.r !== null && t.decidedAt !== null && t.decidedAt <= at && marketDateOf(t.decidedAt) === day) realized += t.r;
+  let stopOuts = 0;
+  for (const t of trades) {
+    if (t.decidedAt === null || t.decidedAt > at || marketDateOf(t.decidedAt) !== day) continue;
+    if (t.r !== null) realized += t.r;
+    if (isStopOut(t)) stopOuts += 1;
+  }
   if (realized <= -lim.dailyLossLimitR) out.push(`DAILY_LOSS_LIMIT: realized ${realized.toFixed(4)}R today, limit -${lim.dailyLossLimitR}R`);
+  out.push(...dailyLockReasons({ stopOuts, realizedLoss: null, attempts: today }, { lossLimit: null, maxAttempts: null }));
   return out;
 }
 
