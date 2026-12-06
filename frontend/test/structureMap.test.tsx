@@ -25,12 +25,15 @@ const file = () => new File(['timestamp,open,high,low,close,volume\n'], 'bars.cs
 describe('structure map page', () => {
   test('required inputs are named and nothing is sent; no convention default; half a pair is refused', async () => {
     const { missingStructureInputs } = await import('@/components/structure/StructureReplay')
-    const base = { symbol: 'SPY', pairSymbol: '', file: 'x', pairFile: null, marks: 'OPEN' as const }
+    const base = { symbol: 'SPY', pairSymbol: '', file: 'x', pairFile: null, marks: 'OPEN' as const, overlay: false, binSize: '' }
     expect(missingStructureInputs(base)).toEqual([])
     expect(missingStructureInputs({ ...base, marks: '' })).toEqual(['Timestamp convention'])
     expect(missingStructureInputs({ ...base, pairSymbol: 'QQQ' })).toEqual(['CSV for the pair'])
     expect(missingStructureInputs({ ...base, pairFile: 'y' })).toEqual(['Pair symbol for the pair CSV'])
     expect(missingStructureInputs({ ...base, pairSymbol: 'spy', pairFile: 'y' })).toEqual(['A pair different from the symbol'])
+    for (const b of ['', '0', '-1', 'abc', ' ', 'Infinity']) expect(missingStructureInputs({ ...base, overlay: true, binSize: b })).toEqual(['Overlay bin size (a positive price width)'])
+    expect(missingStructureInputs({ ...base, overlay: true, binSize: '0.1' })).toEqual([])
+    expect(missingStructureInputs({ ...base, overlay: false, binSize: '' })).toEqual([])
     mockApi(fixture)
     const { StructureReplay } = await import('@/components/structure/StructureReplay')
     render(<StructureReplay />)
@@ -99,5 +102,24 @@ describe('structure map page', () => {
     await waitFor(() => expect((screen.getByText('ANALYSE') as HTMLButtonElement).disabled).toBe(false))
     fireEvent.click(screen.getByText('ANALYSE'))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('config.timestampMarks'))
+  })
+})
+
+describe('order-flow overlay request', () => {
+  test('the overlay is sent only when asked for, with the typed bin size and nothing defaulted', async () => {
+    mockApi(fixture)
+    const { StructureReplay } = await import('@/components/structure/StructureReplay')
+    render(<StructureReplay />)
+    fireEvent.change(screen.getByLabelText('Symbol'), { target: { value: 'SPY' } })
+    fireEvent.change(screen.getByLabelText('Timestamp convention'), { target: { value: 'OPEN' } })
+    fireEvent.change(screen.getByLabelText('CSV for the symbol'), { target: { files: [file()] } })
+    fireEvent.click(screen.getByLabelText('Order-flow overlay'))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Required: Overlay bin size (a positive price width)'))
+    expect((screen.getByText('ANALYSE') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Overlay bin size'), { target: { value: '0.25' } })
+    await waitFor(() => expect((screen.getByText('ANALYSE') as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(screen.getByText('ANALYSE'))
+    await waitFor(() => expect(calls.length).toBe(1))
+    expect(JSON.parse(calls[0].init.body).config).toEqual({ symbol: 'SPY', timestampMarks: 'OPEN', overlay: { binSize: 0.25 } })
   })
 })
