@@ -82,7 +82,9 @@ function downloadJournalCsv(entries: readonly JournalEntry[]) {
 }
 
 export default function JournalPage() {
-  const { entries, rejected, error, ready, update } = useJournal()
+  const { entries, rejected, error, ready, update, mode, syncError, pendingImport, importBrowser } = useJournal()
+  const [importMsg, setImportMsg] = useState<string | null>(null)
+  const sourceTag = mode === 'ACCOUNT' ? 'YOUR ACCOUNT' : 'THIS BROWSER'
   const [msg, setMsg] = useState<string | null>(null)
   const [importText, setImportText] = useState('')
   const [showExport, setShowExport] = useState(false)
@@ -115,10 +117,21 @@ export default function JournalPage() {
           rule-following trade; a winning violation proves nothing about the method.
         </p>
         <p data-testid="storage-note" style={{ fontSize: 11, color: '#fbbf24', marginTop: 4 }}>
-          Stored in this browser only. Another browser or a cleared cache will not have it — export to keep a copy.
+          {mode === 'ACCOUNT'
+            ? 'Stored under your account (Supabase, readable only by you). This browser’s own journal is kept as it was, untouched.'
+            : 'Stored in this browser only. Another browser or a cleared cache will not have it — export to keep a copy.'}
         </p>
       </div>
 
+      {syncError && <div data-testid="journal-sync-error" role="alert" className="card" style={{ padding: 12, marginBottom: 16, color: '#fca5a5', fontSize: 12 }}>{syncError}</div>}
+      {mode === 'ACCOUNT' && pendingImport > 0 && (
+        <div data-testid="journal-import-browser" className="card" style={{ padding: 12, marginBottom: 16, fontSize: 12 }}>
+          This browser holds {pendingImport} journal entr{pendingImport === 1 ? 'y' : 'ies'} your account does not.{' '}
+          <button type="button" onClick={async () => setImportMsg(await importBrowser())}>Import them into your account</button>
+          {' '}— added by id; an entry the account already holds is never rewritten, and this browser’s copy is not changed.
+        </div>
+      )}
+      {importMsg && <div data-testid="journal-import-result" role="status" style={{ fontSize: 12, marginBottom: 16 }}>{importMsg}</div>}
       {error && <div data-testid="journal-error" role="alert" className="card" style={{ padding: 12, marginBottom: 16, color: '#fca5a5', fontSize: 12 }}>{error}</div>}
       {rejected > 0 && (
         <div className="card" style={{ padding: 12, marginBottom: 16, color: '#fcd34d', fontSize: 12 }}>
@@ -131,7 +144,7 @@ export default function JournalPage() {
       <select id="journal-account" value={account} onChange={(e) => setAccount(e.target.value as Account)} style={{ ...INPUT, width: 'auto', marginBottom: 8 }}>
         {ACCOUNTS.map((a) => <option key={a} value={a}>{a === 'PAPER' ? 'PAPER (simulated fills)' : 'LIVE (trades taken)'}</option>)}
       </select>
-      <Panel title={`Journal stats · ${account}`} code="THIS BROWSER" data-testid="journal-stats">
+      <Panel title={`Journal stats · ${account}`} code={sourceTag} data-testid="journal-stats">
         <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', fontFamily: MONO, fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
           <span>SAVED {stats.saved}</span>
           <span>TAKEN {stats.taken}</span>
@@ -156,8 +169,8 @@ export default function JournalPage() {
         </div>
       </Panel>
 
-      <BreakdownPanel entries={entries} account={account} />
-      <AnalyticsPanel entries={entries} account={account} />
+      <BreakdownPanel entries={entries} account={account} sourceTag={sourceTag} />
+      <AnalyticsPanel entries={entries} account={account} sourceTag={sourceTag} />
 
       {ready && ordered.length === 0 && !error && (
         <div className="card" style={{ padding: 16, marginBottom: 16, fontSize: 12, color: 'var(--text-muted)' }}>
@@ -167,7 +180,7 @@ export default function JournalPage() {
 
       {ordered.map((e) => <EntryCard key={e.id} entry={e} ev={evals.get(e.id)!} all={entries} onPatch={(p) => patch(e.id, p)} />)}
 
-      <Panel title="Export / import" code="THIS BROWSER" style={{ marginTop: 16 }}
+      <Panel title="Export / import" code={sourceTag} style={{ marginTop: 16 }}
         actions={<><button type="button" style={BUTTON} onClick={() => setShowExport((s) => !s)}>{showExport ? 'Hide export' : 'Export JSON'}</button>
           <button type="button" style={BUTTON} data-testid="journal-csv" disabled={entries.length === 0} onClick={() => downloadJournalCsv(entries)}>Download CSV</button></>}>
         {showExport && (
@@ -338,11 +351,11 @@ function EntryCard({ entry: e, ev, all, onPatch }: { entry: JournalEntry; ev: En
  * The journal split by one dimension. Counts and summed R for every bucket; a
  * rate only where that bucket alone reaches MIN_SAMPLE measured trades.
  */
-function BreakdownPanel({ entries, account }: { entries: Parameters<typeof journalBreakdown>[0]; account: Account }) {
+function BreakdownPanel({ entries, account, sourceTag }: { entries: Parameters<typeof journalBreakdown>[0]; account: Account; sourceTag: string }) {
   const [dim, setDim] = useState<BreakdownDimension>('playbook')
   const b = useMemo(() => journalBreakdown(entries, dim, account), [entries, dim, account])
   return (
-    <Panel title={`Breakdown · ${account}`} code="THIS BROWSER" data-testid="journal-breakdown" style={{ marginTop: 16, marginBottom: 16 }}>
+    <Panel title={`Breakdown · ${account}`} code={sourceTag} data-testid="journal-breakdown" style={{ marginTop: 16, marginBottom: 16 }}>
       <label htmlFor="breakdown-dim" style={LABEL}>SPLIT BY</label>
       <select id="breakdown-dim" value={dim} onChange={(e) => setDim(e.target.value as BreakdownDimension)} style={{ ...INPUT, width: 'auto', marginBottom: 8 }}>
         {BREAKDOWN_DIMENSIONS.map((d) => <option key={d} value={d}>{d}</option>)}
@@ -374,11 +387,11 @@ const fmt = (n: number | null, d = 2) => (n === null ? '—' : n.toFixed(d))
  * Equity curve and drawdown in R, and process against outcome, over one
  * account. Counts and sums at any size; a rate only at MIN_SAMPLE.
  */
-function AnalyticsPanel({ entries, account }: { entries: readonly JournalEntry[]; account: Account }) {
+function AnalyticsPanel({ entries, account, sourceTag }: { entries: readonly JournalEntry[]; account: Account; sourceTag: string }) {
   const curve = useMemo(() => equityCurve(entries, account), [entries, account])
   const m = useMemo(() => processOutcomeMatrix(entries, account), [entries, account])
   return (
-    <Panel title={`Equity and process · ${account}`} code="THIS BROWSER" data-testid="journal-analytics" style={{ marginBottom: 16 }}>
+    <Panel title={`Equity and process · ${account}`} code={sourceTag} data-testid="journal-analytics" style={{ marginBottom: 16 }}>
       {curve.points.length === 0
         ? <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No closed {account} trade with a measured R yet.</div>
         : (
