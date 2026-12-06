@@ -1,7 +1,8 @@
 import { Router, Request, Response } from 'express';
-import {
-  getGEXLevels, getRealGexSymbols, getZeroDteLevels, getVolReading, GEXLevel,
-} from '../ingestion/index';
+import { queryString } from './queryParams';
+import { getGexChain, getRealGexSymbols, GEXLevel } from '../ingestion/index';
+import { classifySource } from '../provenance/rights';
+import { getVolReading } from '../ingestion/index';
 import { IV_RANK_UNAVAILABLE } from '../ingestion/termStructure';
 
 const router = Router();
@@ -13,8 +14,15 @@ const router = Router();
  * modelled, not observed: a public chain shows greeks, volume and open
  * interest, and shows **nothing** about whether a dealer is long or short any
  * contract. The call-positive / put-negative convention in `gex` *is* the
- * assumption — it expresses a book that is short both — and it is the one
- * assumption nobody states.
+ * assumption — a long option carries positive gamma and a short one negative,
+ * so adding call gamma and subtracting put gamma expresses a dealer book that
+ * is LONG the calls and SHORT the puts — and it is the one assumption nobody
+ * states.
+ *
+ * This said "short both" until 2026-11-11. A book short calls and short puts
+ * is short gamma on both sides and would subtract both; the arithmetic in
+ * `cboeOptions.ts` never did that. `dealerExposure.test.ts` now derives the
+ * sentence from the computed signs rather than from this comment.
  *
  * This is the same move as `synthetic`, `side: AMBIGUOUS` and
  * `INSUFFICIENT_SAMPLE`: say what is not known, next to the thing that depends
@@ -22,10 +30,11 @@ const router = Router();
  */
 const ASSUMPTIONS = {
   dealerPositioning:
-    'GEX assumes the dealer book is short calls and short puts — that is what ' +
-    'the call-positive / put-negative sign convention expresses. Open interest ' +
-    'does not say who is on which side of a contract, so this is modelled, not ' +
-    'observed, and a real book that differs makes these levels wrong.',
+    'GEX assumes dealers are long the calls and short the puts in open interest — ' +
+    'that is what the call-positive / put-negative sign convention expresses, ' +
+    'since a long option carries positive gamma and a short one negative. Open ' +
+    'interest does not say who is on which side of a contract, so this is ' +
+    'modelled, not observed, and a real book that differs makes these levels wrong.',
   dex:
     'DEX applies no dealer assumption at all. Delta already carries its own ' +
     'sign, so no convention is imposed and the figure is what the open ' +
@@ -39,6 +48,17 @@ const ASSUMPTIONS = {
     'Cboe\'s delta to recover a model this codebase does not have, so they are ' +
     'absent rather than estimated.',
   staleness: 'Cboe publishes this chain on a ~15 minute delay.',
+  clock:
+    '`asOf` is Cboe\'s own `last_trade_time` for the underlying, which Cboe ' +
+    'sends with no timezone. It is read as New York time: measured on ' +
+    '2026-11-11, that reading put it 15 minutes behind the file\'s own UTC ' +
+    'generation stamp, matching the published delay. `asOfVendor` is the ' +
+    'string exactly as sent. `null` when Cboe sent none or it could not be ' +
+    'read; this server\'s clock is never put in its place.',
+  spot:
+    '`spot` is the underlying price carried by the same chain (`spotField` ' +
+    'names the field), the price every GEX and DEX figure here is scaled by. ' +
+    'It is not a live quote and no other source is substituted for it.',
 } as const;
 
 /**
@@ -84,14 +104,23 @@ function extremesOf(levels: GEXLevel[], key: 'gex' | 'dex') {
 
 // GET /api/gex — gamma and delta exposure by strike
 router.get('/', (req: Request, res: Response) => {
-  const symbol = ((req.query.symbol as string) || 'SPX').toUpperCase();
-  const levels: GEXLevel[] = getGEXLevels(symbol);
-  const zeroDte = getZeroDteLevels(symbol);
+  const symbol = (queryString(req.query.symbol) ?? 'SPX').toUpperCase();
+  // Levels, the same-day lens, the clock and the spot all come from one chain
+  // record, so a reader is never shown one chain's strikes beside another's
+  // time.
+  const chain = getGexChain(symbol);
+  const levels: GEXLevel[] = chain?.levels ?? [];
+  const zeroDte = chain?.zeroDte ?? null;
 
   // A symbol Cboe has snapshotted, with strikes to show for it. Both halves
   // matter: a snapshot whose gamma aggregation came out empty is not a chain
   // to report, and there is no longer a synthetic path that could fill it.
   const isReal = getRealGexSymbols().includes(symbol) && levels.length > 0;
+  const real = isReal ? chain : null;
+
+  // The registry's DISPLAY answer for the dataset behind this chain, in the
+  // running business mode — published rather than restated by the page.
+  const display = isReal ? classifySource('cboe_options', 'DISPLAY') : null;
 
   res.json({
     symbol,
@@ -113,6 +142,19 @@ router.get('/', (req: Request, res: Response) => {
       totalDex: levels.length > 0 ? totalOf(levels, 'dex') : null,
     },
     assumptions: ASSUMPTIONS,
+    /**
+     * The chain's own clock and spot. Both `null` when there is no chain, and
+     * `asOf` also `null` when the chain carried no readable time — never this
+     * server's receipt time, and never a zero spot. See `assumptions.clock`.
+     */
+    asOf: real ? real.asOf : null,
+    asOfVendor: real ? real.asOfVendor : null,
+    spot: real ? real.spot : null,
+    spotField: real ? real.spotField : null,
+    rights: display
+      ? { datasetId: display.datasetId, display: display.rightsClass, mode: display.mode }
+      : null,
+    /** When this response was built — this server's clock, not the chain's. */
     updatedAt: new Date().toISOString(),
     source: isReal ? 'cboe' : null,
     realData: isReal,
@@ -131,7 +173,7 @@ router.get('/', (req: Request, res: Response) => {
 // with IV rank and percentile refused and the reason on the payload. Same
 // mount and tier as `/api/gex`: it reads a cached snapshot and costs nothing.
 router.get('/vol', (req: Request, res: Response) => {
-  const symbol = ((req.query.symbol as string) || 'SPY').toUpperCase();
+  const symbol = (queryString(req.query.symbol) ?? 'SPY').toUpperCase();
   const v = getVolReading(symbol);
   const hasCurve = v !== null && v.termStructure.points.some((p) => p.atmIv !== null);
   res.json({

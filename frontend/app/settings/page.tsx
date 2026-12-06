@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { apiFetch } from '@/lib/apiFetch'
+import { formatTime } from '@/lib/utils'
+import { BuildIdentity } from '@/components/settings/BuildIdentity'
 
 /**
  * Settings — what the deployment is actually configured with.
@@ -43,6 +45,29 @@ interface Health {
      * `✓ LIVE` to that.
      */
     sourceNotes?: Record<string, string>
+    /**
+     * Prints accepted at the backend's adapter seam, per source, with the
+     * receipt time of the last. Only print sources appear, and only once one
+     * has arrived; a source missing here is not shown as zero, because FRED or
+     * CoinGecko never send prints at all. Older backends omit the key.
+     */
+    printActivity?: Record<string, { accepted: number; lastAcceptedAt: string }>
+    /**
+     * Every connector the backend knows, including ones that never started,
+     * with the variables that enable it and its rights class in the running
+     * mode. Older backends omit it; the page then lists `sources` alone.
+     */
+    connectors?: Array<{
+      source: string
+      envVars: string[]
+      state: string
+      datasetId: string | null
+      display: string
+      persist: string
+      mode: string
+    }>
+    /** Whether this backend may generate simulated data, and why. */
+    simulation?: { mode: 'off' | 'on'; forcedByDemo: boolean; reason: string }
     rightsRefusals?: Array<{
       source: string
       datasetId?: string
@@ -58,10 +83,24 @@ interface Health {
 
 /** Backend status string → how it reads to an operator. */
 const STATUS: Record<string, { label: string; fg: string; bg: string; hint: string }> = {
-  connected: { label: '✓ LIVE',        fg: '#86efac', bg: 'rgba(34,197,94,0.15)',  hint: 'Contributing data.' },
+  // `connected` means the connector ran and its last cycle succeeded — not
+  // that its data is fresh, and not that it is observed rather than
+  // constructed. This said "✓ LIVE"; the sidebar's source summary has always
+  // refused that word for the same state (lib/sourceSummary.ts).
+  connected: { label: '✓ CONNECTED',   fg: '#86efac', bg: 'rgba(34,197,94,0.15)',  hint: 'Its last cycle succeeded. That is not a freshness claim.' },
   disabled:  { label: 'NO CREDENTIALS', fg: '#fde68a', bg: 'rgba(251,191,36,0.12)', hint: 'Set the variable named below in the backend environment.' },
   error:     { label: '⚠ ERROR',        fg: '#fdba74', bg: 'rgba(251,146,60,0.14)', hint: 'The source answered with a failure.' },
   refused:   { label: '⛔ REFUSED',     fg: '#fca5a5', bg: 'rgba(248,113,113,0.15)', hint: 'Stopped on data rights. No key will turn this on.' },
+  not_reported: { label: 'NOT REPORTED', fg: 'var(--text-muted)', bg: 'rgba(255,255,255,0.05)', hint: 'Known to the backend; it has written no status yet.' },
+}
+
+/**
+ * The simulator is `disabled` because a switch is off, not because a key is
+ * missing, so "NO CREDENTIALS" would send the reader after the wrong fix.
+ */
+const SWITCHED_OFF = {
+  label: 'OFF', fg: 'var(--text-muted)', bg: 'rgba(255,255,255,0.05)',
+  hint: 'Turned off by a setting. Its reason line says which.',
 }
 
 /**
@@ -114,17 +153,24 @@ export default function SettingsPage() {
   const sources = health?.ingestion?.sources ?? {}
   const sourceErrors = health?.ingestion?.sourceErrors ?? {}
   const sourceNotes = health?.ingestion?.sourceNotes ?? {}
+  const printActivity = health?.ingestion?.printActivity ?? {}
   const refusals = health?.ingestion?.rightsRefusals ?? []
+  const registry = health?.ingestion?.connectors ?? []
+  const simulation = health?.ingestion?.simulation
+  const entry = Object.fromEntries(registry.map(c => [c.source, c]))
+  // `sources` is what has reported; the registry is what exists. A connector
+  // that never started is in the second and not the first.
+  const stateOf = (n: string) => sources[n] ?? entry[n]?.state ?? 'not_reported'
 
   // Live first, then the ones needing attention, then refusals — and
   // alphabetically inside each group so the list does not reshuffle on refresh.
-  const order = ['connected', 'error', 'disabled', 'refused']
-  const names = Object.keys(sources).sort((a, b) => {
-    const d = order.indexOf(sources[a]) - order.indexOf(sources[b])
+  const order = ['connected', 'error', 'disabled', 'refused', 'not_reported']
+  const names = Array.from(new Set([...Object.keys(sources), ...registry.map(c => c.source)])).sort((a, b) => {
+    const d = order.indexOf(stateOf(a)) - order.indexOf(stateOf(b))
     return d !== 0 ? d : a.localeCompare(b)
   })
 
-  const tally = order.map(s => ({ s, n: names.filter(n => sources[n] === s).length }))
+  const tally = order.map(s => ({ s, n: names.filter(n => stateOf(n) === s).length }))
 
   return (
     <div>
@@ -138,6 +184,8 @@ export default function SettingsPage() {
           {checkedAt && <span style={{ marginLeft: 6 }}>Checked {checkedAt}.</span>}
         </p>
       </div>
+
+      <BuildIdentity health={health} />
 
       {error && (
         <div className="card" style={{ marginBottom: 20, borderColor: 'rgba(248,113,113,0.4)' }}>
@@ -170,12 +218,17 @@ export default function SettingsPage() {
                   // The note is the whole reason this distinction exists: an
                   // entitlement the vendor refuses, an NBBO lookup that is not
                   // arriving, frames that failed to parse.
-                  const base = STATUS[sources[name]] ?? {
-                    label: sources[name]?.toUpperCase() ?? 'UNKNOWN',
+                  const state = stateOf(name)
+                  const meta = entry[name]
+                  const base = STATUS[state] ?? {
+                    label: state.toUpperCase(),
                     fg: 'var(--text-muted)', bg: 'rgba(255,255,255,0.05)', hint: '',
                   }
-                  const st = sources[name] === 'connected' && note ? DEGRADED : base
+                  const st = state === 'connected' && note ? DEGRADED
+                    : name === 'simulation' && state === 'disabled' ? SWITCHED_OFF
+                    : base
                   const why = sourceErrors[name]
+                  const activity = printActivity[name]
                   return (
                     <div key={name} style={{ padding: '10px 16px', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
@@ -191,6 +244,17 @@ export default function SettingsPage() {
                         carries the vendor's response body, scrubbed of anything
                         credential-shaped by `describeHttpError`.
                       */}
+                      {/*
+                        Which variable turns it on, and what its terms allow.
+                        Names only — the backend never publishes a value.
+                      */}
+                      {meta && (
+                        <div data-testid={`connector-meta-${name}`} style={{ marginTop: 4, fontSize: 10, color: 'var(--text-secondary)', fontFamily: mono, lineHeight: 1.6, wordBreak: 'break-word' }}>
+                          {meta.envVars.length > 0 ? `env: ${meta.envVars.join(', ')}` : 'keyless'}
+                          {' · '}DISPLAY {meta.display} · PERSIST {meta.persist}
+                          {meta.datasetId ? '' : ' · not in the rights registry'}
+                        </div>
+                      )}
                       {why && (
                         <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.55, wordBreak: 'break-word' }}>
                           {why}
@@ -201,6 +265,17 @@ export default function SettingsPage() {
                         an error is why nothing is arriving, a note is a
                         qualification on what is. A source can have both.
                       */}
+                      {/*
+                        `connected` says the connector ran; this says whether
+                        prints arrived, and when the last one did. No verdict is
+                        drawn from the age here: how old is too old depends on
+                        the source and on whether the market is open.
+                      */}
+                      {activity && (
+                        <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text-muted)', fontFamily: mono }}>
+                          {activity.accepted.toLocaleString()} print(s) accepted · last {formatTime(activity.lastAcceptedAt)} ET
+                        </div>
+                      )}
                       {note && (
                         <div style={{ marginTop: 4, fontSize: 10, color: '#fde68a', lineHeight: 1.55, wordBreak: 'break-word' }}>
                           {note}
@@ -252,8 +327,24 @@ export default function SettingsPage() {
               <p style={{ margin: '10px 0 0', color: 'var(--text-muted)' }}>
                 The variable name for anything showing <strong>NO CREDENTIALS</strong> is in its status line on the left.
               </p>
+              <p data-testid="keys-not-here" style={{ margin: '10px 0 0', color: '#fde68a' }}>
+                Keys are set in Render&apos;s environment or in <code style={{ fontFamily: mono }}>backend/.env</code> — not in
+                this browser. This page never asks for, stores or sends a key.
+              </p>
             </div>
           </div>
+
+          {simulation && (
+            <div className="card" data-testid="simulation-card">
+              <div className="card-header"><span style={{ fontWeight: 700, fontSize: 12 }}>🧪 SIMULATION</span></div>
+              <div style={{ padding: 16, fontSize: 11, lineHeight: 1.7 }}>
+                <div style={{ fontFamily: mono, fontWeight: 700, color: simulation.mode === 'on' ? '#fde68a' : 'var(--text-muted)' }}>
+                  SIMULATION_MODE: {simulation.mode.toUpperCase()}{simulation.forcedByDemo ? ' (forced by DEMO_MODE)' : ''}
+                </div>
+                <div style={{ color: 'var(--text-muted)', fontSize: 10, marginTop: 3 }}>{simulation.reason}</div>
+              </div>
+            </div>
+          )}
 
           {(health?.enrichment || health?.history) && (
             <div className="card">
@@ -292,7 +383,7 @@ export default function SettingsPage() {
               <div>1. Import GitHub repo to Vercel</div>
               <div>2. Root dir: <code style={{ color: '#c4b5fd' }}>frontend</code></div>
               <div>3. Build: <code style={{ color: '#c4b5fd' }}>npm run build</code></div>
-              <div style={{ marginTop: 10, marginBottom: 10, fontWeight: 700, color: '#fafafa' }}>Backend + ML (Render)</div>
+              <div style={{ marginTop: 10, marginBottom: 10, fontWeight: 700, color: '#fafafa' }}>Backend (Render)</div>
               <div>1. New Blueprint → connect repo</div>
               <div>2. Uses the root <code style={{ color: '#c4b5fd' }}>render.yaml</code></div>
               <div>3. Set each <code style={{ color: '#c4b5fd' }}>sync: false</code> variable</div>

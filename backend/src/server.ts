@@ -26,6 +26,11 @@
  * must stay the first line. `dotenvOrder.test.ts` fails if it moves.
  */
 import 'dotenv/config';
+// There is deliberately no in-source fallback for vendor keys. `bundledKeys.ts`
+// (#87) shipped seven of them in a public repository; every one is disclosed
+// and due for rotation, and a replacement placed back in source would be
+// disclosed the same way. Keys come from the environment only: `backend/.env`
+// locally, Render's secret environment in deployment.
 
 import express from 'express';
 import { createServer } from 'http';
@@ -40,10 +45,14 @@ import gexRouter from './routes/gex';
 import chainRouter from './routes/chain';
 import healthRouter from './routes/health';
 import trackRecordRouter from './routes/trackRecord';
+import ledgerRouter from './routes/ledger';
+import { initLedgerStore } from './ledger';
 import backtestRouter from './routes/backtest';
 import macroRouter from './routes/macro';
 import sentimentRouter from './routes/sentiment';
+import setupsRouter from './routes/setups';
 import { rateLimiter } from './middleware/rateLimiter';
+import { makeShutdown, drainWrites } from './lifecycle';
 import {
   requireAuth, requireAuthOrDemo, isDemoModeEnabled, DEMO_HEADER,
   authenticateSocket, socketAuthConfigured,
@@ -74,6 +83,11 @@ app.use(helmet({ contentSecurityPolicy: false }));
 // talking to the backend directly, i.e. local development. (`CORS_ORIGINS` is
 // declared above, with the Socket.IO server that shares it.)
 app.use(cors({ origin: CORS_ORIGINS, credentials: true }));
+// Setup replay parses user-uploaded bars and runs the structure and setup
+// engines per call, so it is never on the demo tier. It is mounted ahead of the
+// global parser so an unauthenticated body is never parsed, with its own body
+// cap (inside the router) and its own rate bucket.
+app.use('/api/setups', rateLimiter(10, 60_000, 'setups'), requireAuth, setupsRouter);
 app.use(express.json({ limit: '1mb' }));
 app.use(rateLimiter(200, 60_000));
 
@@ -109,6 +123,9 @@ app.use('/api/track-record', limitDemoTraffic, requireAuthOrDemo, trackRecordRou
 // to a scanner filter — no per-call cost and no entitled vendor data — so it
 // sits on the same demo-capable tier.
 app.use('/api/backtest', limitDemoTraffic, requireAuthOrDemo, backtestRouter);
+// The level ledger publishes sample-gated aggregates only, at no per-call cost.
+initLedgerStore();
+app.use('/api/ledger', limitDemoTraffic, requireAuthOrDemo, ledgerRouter);
 
 // Never demo-accessible: paid chain data.
 app.use('/api/chain', requireAuth, chainRouter);
@@ -229,6 +246,16 @@ io.on('connection', (socket) => {
 // `flow_update` — delivering every event twice to room subscribers.
 
 // ─── Start ────────────────────────────────────────────────────────────────────
+const shutdown = makeShutdown({
+  // Not awaited to completion: a keep-alive client can hold `close` open
+  // indefinitely, and the drain's own deadline is the bound that matters.
+  closeServer: async () => { io.close(); httpServer.closeIdleConnections?.(); },
+  drain: drainWrites,
+  exit: (code) => process.exit(code),
+});
+process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
+process.on('SIGINT', () => { void shutdown('SIGINT'); });
+
 const PORT = Number(process.env.PORT) || 3001;
 httpServer.listen(PORT, '0.0.0.0', () => {
   console.log(`[Backend] QuantFlow Pro running on port ${PORT}`);

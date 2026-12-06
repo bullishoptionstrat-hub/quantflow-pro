@@ -12,9 +12,17 @@
  */
 import axios from 'axios';
 import WebSocket from 'ws';
-import { fetchCboeChain, getCboeSnapshot, getCboeSymbols } from './connectors/cboeOptions';
+import { fetchCboeChain, getCboeSnapshot, getCboeSymbols, type CboeSnapshot } from './connectors/cboeOptions';
 import { fetchOccVolume, getOccVolume } from './connectors/occ';
 import { describeHttpError } from './httpError';
+import { trackWrite, isShuttingDown } from '../lifecycle';
+import { classifyTradierFailure, TRADIER_FAILURE_REMEDY, type TradierFailureKind } from './tradierFailure';
+import {
+  buildUniverse, coverageStatement, subscriptionFrame, timesaleToPrint, universeRuleFromEnv,
+  TradierValidator,
+  type TimesaleRefusal, type UniverseContract, type UniverseReport,
+} from './tradierStream';
+import { marketDateOf } from '../market/civil';
 import { probeAll, type EntitlementResult } from './entitlement';
 import { resolveMark, markSourceStandings, markRightsClass } from './markSources';
 import {
@@ -26,7 +34,12 @@ import {
   ingestPrint, drainIdle, resetDaily, onSignal,
   type RawPrint, type WireFlowEvent,
   unreadableExpiryCounts,
+  unreadableTradeTimeCounts,
+  printActivity,
 } from './flowEngineAdapter';
+import { noteUnparsedFrame, unparsedFrameCounts } from './frameHealth';
+import { singleFlight, pollerHealth } from './singleFlight';
+import { watchLiveness } from './wsLiveness';
 import {
   initPersistence, describePersistence, SignalGrader,
   type RecoveryReport,
@@ -34,9 +47,11 @@ import {
   type SignalStore,
 } from '../persistence';
 import {
-  rightsSnapshot, mayOperateConnector, refusedConnectors,
-  type ConnectorGateDecision,
+  rightsSnapshot, mayOperateConnector, refusedConnectors, classifySource,
+  datasetIdForSource, resolveBusinessMode,
+  type ConnectorGateDecision, type BusinessMode,
 } from '../provenance/rights';
+import { resolveSimulationMode, type SimulationDecision } from './simulationMode';
 
 // ─── 13 New Connectors ───────────────────────────────────────────────────────
 import { startFlashAlpha, getFlashGEX } from './connectors/flashAlpha';
@@ -60,6 +75,9 @@ import {
   startFRED, onFREDUpdate, onFREDHealth,
   getMacroData, getMacroValue,
 } from './connectors/fred';
+import { startTreasury, onTreasuryHealth, getTreasuryDebt } from './connectors/treasury';
+import { startCftc, onCftcHealth, getCotReports } from './connectors/cftc';
+import { startEia, onEiaHealth, getEiaReadings } from './connectors/eia';
 import {
   startReddit, onRedditSentiment,
   getRedditSentiment, getSymbolSentiment,
@@ -174,7 +192,7 @@ const MAX_DP_PRINTS = 200;
 
 let flowEvents: FlowEvent[] = [];
 let darkPoolPrints: DarkPoolPrint[] = [];
-let gexCache: Record<string, { levels: GEXLevel[]; fetchedAt: number }> = {};
+let gexCache: Record<string, { chain: GexChain; fetchedAt: number }> = {};
 
 let ioInstance: any = null;
 let ingestionActive = false;
@@ -229,6 +247,15 @@ function markRefused(source: string, d: ConnectorGateDecision): void {
  * those sources as off and named nothing an operator could act on, which is
  * the gap the credentials table was introduced to close everywhere else.
  */
+/**
+ * `disabled` because a setting turned it off, not because a key is missing.
+ * Same rule as `markNoCredentials`: the status never goes out without its reason.
+ */
+function markSwitchedOff(source: string, reason: string): void {
+  sources[source] = 'disabled';
+  sourceErrors[source] = reason;
+}
+
 function markNoCredentials(source: string, vars: string[]): void {
   sources[source] = 'disabled';
   sourceErrors[source] =
@@ -344,6 +371,43 @@ export function getDarkPoolPrints(): DarkPoolPrint[] {
   return [...darkPoolPrints];
 }
 
+/**
+ * One chain's aggregation together with the clock and spot it was computed
+ * from. They travel as one record because they are only meaningful together:
+ * the 60-second fallback below used to keep the *levels* from the previous
+ * chain while anything reading the snapshot directly got the next one's, so a
+ * reader could have been shown one chain's strikes beside another chain's time.
+ */
+export interface GexChain {
+  levels: GEXLevel[];
+  zeroDte: CboeSnapshot['zeroDte'];
+  /** The chain's own as-of, an ISO instant, or null. Never this server's clock. */
+  asOf: string | null;
+  /** The vendor's timestamp string exactly as sent, or null. */
+  asOfVendor: string | null;
+  /** The underlying price every figure in `levels` is scaled by. */
+  spot: number;
+  spotField: CboeSnapshot['spotField'];
+}
+
+export function getGexChain(symbol: string): GexChain | null {
+  const snap = getCboeSnapshot(symbol);
+  if (snap && snap.gex.length > 0) {
+    const chain: GexChain = {
+      levels: snap.gex, zeroDte: snap.zeroDte,
+      asOf: snap.asOf, asOfVendor: snap.asOfVendor,
+      spot: snap.spot, spotField: snap.spotField,
+    };
+    gexCache[symbol] = { chain, fetchedAt: Date.now() };
+    return chain;
+  }
+
+  // The last real chain, briefly, so a poll in flight does not blank the page.
+  const cached = gexCache[symbol];
+  if (cached && Date.now() - cached.fetchedAt < 60_000) return cached.chain;
+  return null;
+}
+
 export function getGEXLevels(symbol: string): GEXLevel[] {
   // CBOE publishes per-contract gamma, delta and open interest, so this is a
   // direct computation from the vendor's own numbers.
@@ -361,21 +425,12 @@ export function getGEXLevels(symbol: string): GEXLevel[] {
   // thrown away, with a stale price map sitting in the tree for the next
   // caller to pick up. An empty list is the honest answer to "CBOE has not
   // been polled for this symbol", and the page has an empty state for it.
-  const snap = getCboeSnapshot(symbol);
-  if (snap && snap.gex.length > 0) {
-    gexCache[symbol] = { levels: snap.gex, fetchedAt: Date.now() };
-    return snap.gex;
-  }
-
-  // The last real chain, briefly, so a poll in flight does not blank the page.
-  const cached = gexCache[symbol];
-  if (cached && Date.now() - cached.fetchedAt < 60_000) return cached.levels;
-  return [];
+  return getGexChain(symbol)?.levels ?? [];
 }
 
 /** The same aggregation restricted to contracts expiring today, if any. */
 export function getZeroDteLevels(symbol: string) {
-  return getCboeSnapshot(symbol)?.zeroDte ?? null;
+  return getGexChain(symbol)?.zeroDte ?? null;
 }
 
 /** The volatility reading of the last Cboe chain for a symbol (ROADMAP 5.4), or null. */
@@ -434,16 +489,14 @@ export function getFlowStats() {
 }
 
 export function getIngestionStatus() {
-  // A connected source can still be degraded. Polygon's trades feed working
-  // while its NBBO lookups are refused means prints arrive and every one of
-  // them is non-directional — visible nowhere if the only vocabulary is
-  // connected/error.
+  // A connected source can still be degraded: prints arriving and every one
+  // of them non-directional, or frames arriving that cannot be parsed — visible
+  // nowhere if the only vocabulary is connected/error.
   const notes: Record<string, string> = {};
-  if (polygonQuoteNote) notes['polygon'] = polygonQuoteNote;
   for (const [source, note] of Object.entries(connectorNotes)) {
     notes[source] = notes[source] ? `${notes[source]}; ${note}` : note;
   }
-  for (const [source, count] of Object.entries(unparsedFrames)) {
+  for (const [source, count] of Object.entries(unparsedFrameCounts())) {
     const existing = notes[source];
     const note = `${count} stream frame(s) could not be parsed`;
     notes[source] = existing ? `${existing}; ${note}` : note;
@@ -458,6 +511,27 @@ export function getIngestionStatus() {
       `readable calendar date`;
     notes[source] = notes[source] ? `${notes[source]}; ${note}` : note;
   }
+  for (const [source, { count, sample }] of Object.entries(unreadableTradeTimeCounts())) {
+    const note = `${count} print(s) refused: trade time ${sample}`;
+    notes[source] = notes[source] ? `${notes[source]}; ${note}` : note;
+  }
+
+  // A skipped or failed poller cycle goes where the Settings page already
+  // reads, under the source the poller belongs to ("coingecko:prices" is
+  // coingecko's). A health field nothing renders is how `sourceNotes` itself
+  // sat unread for weeks.
+  for (const [poller, p] of Object.entries(pollerHealth())) {
+    const source = poller.split(':')[0]!;
+    const parts: string[] = [];
+    if (p.skipped > 0) parts.push(`${p.skipped} poll cycle(s) skipped while the previous one was still running`);
+    if (p.failed > 0) parts.push(`${p.failed} poll cycle(s) failed outright`);
+    if (parts.length === 0) continue;
+    const note = `${poller}: ${parts.join(', ')}`;
+    notes[source] = notes[source] ? `${notes[source]}; ${note}` : note;
+  }
+
+  const tradierNote = tradierStreamNote();
+  if (tradierNote) notes['tradier'] = notes['tradier'] ? `${notes['tradier']}; ${tradierNote}` : tradierNote;
 
   mergeEntitlementNotes(notes, entitlement);
 
@@ -466,6 +540,13 @@ export function getIngestionStatus() {
     sources,
     sourceErrors,
     sourceNotes: notes,
+    /**
+     * Per source: prints accepted at the adapter seam and the receipt time of
+     * the last one. `sources` says a connector is running; this says whether
+     * prints are arriving. Absent means none have been accepted since boot.
+     */
+    printActivity: printActivity(),
+    pollers: pollerHealth(),
     /**
      * What the vendor said, per source, and when. Distinct from `sources`:
      * that is "is data arriving?", this is "would it be allowed to?".
@@ -482,6 +563,25 @@ export function getIngestionStatus() {
      * single refusal still grades nothing.
      */
     markSources: markSourceStandings(),
+    /**
+     * Which option contracts the Tradier stream is subscribed to, by rule.
+     * A signal on a contract outside it is never observed, so the record
+     * describes this universe and no other — published so that is visible.
+     * `null` until a universe has been built.
+     */
+    tradierUniverse: tradierUniverseReport,
+    /**
+     * Whether Tradier's own prints show working market data: valid contract
+     * identities, quotes, uncrossed books, plausible prices, sane timestamps.
+     * Tradier signals are held out of the record until this reads VALIDATED.
+     */
+    tradierLive: tradierValidator.report(),
+    /** What the universe leaves out — the record describes this subset and nothing wider. */
+    tradierCoverage: {
+      rule: tradierRuleConfig.rule,
+      problems: tradierRuleConfig.problems,
+      statement: coverageStatement(tradierRuleConfig.rule, WATCHED_SYMBOLS),
+    },
     // Listed even before the connector loop has run, so a refusal is visible
     // on a cold /api/health rather than only after the first poll tick. Every
     // string here is a quoted public restriction and a terms URL — nothing
@@ -494,7 +594,66 @@ export function getIngestionStatus() {
       reason: d.reason,
     })),
     occ: getOccVolume(),
+    /** Whether this process may generate simulated data, and why. */
+    simulation: simulationDecision,
+    /**
+     * Every connector the backend knows, including ones that never started:
+     * the variables that enable it, its current state and its rights class in
+     * the running mode. The Settings page lists this rather than only the
+     * sources that happened to write a status.
+     */
+    connectors: connectorRegistry(),
   };
+}
+
+/**
+ * Variables that turn on a source that is not a vendor credential. Kept apart
+ * from `CONNECTOR_CREDENTIALS` because `missingCredentials` reads that table to
+ * decide a connector has no key, and the simulator has no key to be missing.
+ */
+export const ENABLING_VARIABLES: Readonly<Record<string, readonly string[]>> = {
+  simulation: ['SIMULATION_MODE', 'DEMO_MODE'],
+};
+
+export interface ConnectorEntry {
+  source: string;
+  /** Variables that enable it. Empty means keyless. Names only, never values. */
+  envVars: readonly string[];
+  /** `sources[source]`, or `not_reported` when it has written nothing yet. */
+  state: string;
+  datasetId: string | null;
+  display: string;
+  persist: string;
+  mode: string;
+}
+
+/**
+ * The connector list for /api/health. Names come from the credentials table,
+ * the enabling-variable table and every source that has written a status, so
+ * a connector that never started still appears with the variable it needs.
+ */
+export function connectorRegistry(): ConnectorEntry[] {
+  const names = new Set<string>([
+    ...Object.keys(CONNECTOR_CREDENTIALS),
+    ...Object.keys(ENABLING_VARIABLES),
+    ...Object.keys(sources),
+  ]);
+  // `resolveBusinessMode` throws on a malformed value; the process would not
+  // have booted with one, but this is also called from tests and tools.
+  let resolved: BusinessMode | null;
+  try { resolved = resolveBusinessMode(); } catch { resolved = null; }
+  const mode = resolved ?? 'INVALID';
+  const rightsOf = (name: string, cap: 'DISPLAY' | 'PERSIST'): string =>
+    resolved === null ? 'UNKNOWN' : classifySource(name, cap, resolved).rightsClass;
+  return [...names].sort().map((source) => ({
+    source,
+    envVars: CONNECTOR_CREDENTIALS[source] ?? ENABLING_VARIABLES[source] ?? [],
+    state: sources[source] ?? 'not_reported',
+    datasetId: datasetIdForSource(source) ?? null,
+    display: rightsOf(source, 'DISPLAY'),
+    persist: rightsOf(source, 'PERSIST'),
+    mode,
+  }));
 }
 
 /** Symbols with a real (non-synthetic) CBOE chain loaded. */
@@ -553,12 +712,15 @@ export const CONNECTOR_CREDENTIALS: Readonly<Record<string, readonly string[]>> 
   newsapi: ['NEWS_API_KEY'],
   eventregistry: ['EVENT_REGISTRY_API_KEY'],
   fred: ['FRED_API_KEY'],
+  eia: ['EIA_API_KEY'],
   reddit: ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET'],
   // Keyless by design.
   coingecko: [],
   cboe: [],
   yahoo: [],
   stooq: [],
+  treasury: [],
+  cftc: [],
 };
 
 /** Which of a connector's required variables are unset or blank. */
@@ -622,7 +784,7 @@ export function startIngestion(io: any): void {
 
   startSignalHistory();
 
-  // Seed with realistic data immediately
+  // Backfill simulated prints — only when SIMULATION_MODE is on (or demo forces it).
   seedInitialData();
 
   startCboeOptions();
@@ -749,6 +911,22 @@ export function startIngestion(io: any): void {
       delete connectorNotes['fred'];
     }
   });
+  // Keyless public-domain sources. Same per-cycle reporting as FRED.
+  const reportCycle = (name: string, h: { ok: boolean; degraded?: boolean; reason?: string }) => {
+    if (h.ok) {
+      sources[name] = 'connected';
+      delete sourceErrors[name];
+      if (h.degraded && h.reason) connectorNotes[name] = h.reason;
+      else delete connectorNotes[name];
+    } else {
+      sources[name] = 'error';
+      sourceErrors[name] = h.reason ?? `${name} fetch failed.`;
+      delete connectorNotes[name];
+    }
+  };
+  onTreasuryHealth((h) => reportCycle('treasury', h));
+  onCftcHealth((h) => reportCycle('cftc', h));
+  onEiaHealth((h) => reportCycle('eia', h));
   onRedditSentiment((s) => {
     if (ioInstance) ioInstance.emit('sentiment_update', s);
   });
@@ -788,6 +966,9 @@ export function startIngestion(io: any): void {
     startConnector('cboe', startCBOE),
     startConnector('yahoo', startYahoo),
     startConnector('stooq', startStooq),
+    startConnector('treasury', startTreasury),
+    startConnector('cftc', startCftc),
+    startConnector('eia', startEia),
   ]).then(() => {
     // Count what is actually contributing. The old tally counted resolved
     // promises, which included every connector that had returned early for a
@@ -832,8 +1013,8 @@ export function startIngestion(io: any): void {
     }
   }, 60_000).unref();
 
-  // Dark pool simulation refresh every 5 minutes
-  setInterval(addDarkPoolPrints, 300_000).unref();
+  // Dark pool simulation refresh every 5 minutes — only when simulation is on.
+  if (simulationEnabled()) setInterval(addDarkPoolPrints, 300_000).unref();
 
   console.log('[ingestion] v3 started — flow-engine classification, seeded',
     flowEvents.length, 'signals, 13 connectors initializing');
@@ -849,6 +1030,45 @@ const WATCHED_SYMBOLS = [
 ];
 
 let tradierWs: WebSocket | null = null;
+
+/** How often the subscribed contract universe is rebuilt while the stream is open. */
+const TRADIER_UNIVERSE_REFRESH_MS = 30 * 60_000;
+let tradierUniverse: Map<string, UniverseContract> = new Map();
+let tradierUniverseReport: UniverseReport | null = null;
+let tradierUniverseTimer: ReturnType<typeof setInterval> | null = null;
+/** Streamed events that did not become prints, by reason. Counted, never silent. */
+const tradierRefusals: Partial<Record<TimesaleRefusal, number>> = {};
+/** The rule the universe is built under, read once from the environment. */
+const tradierRuleConfig = universeRuleFromEnv(process.env);
+/** Judges the stream on its own prints; nothing from Tradier is recorded until it passes. */
+const tradierValidator = new TradierValidator();
+
+/** Sources held out of the record until their own prints validate them. */
+export function heldSources(): ReadonlySet<string> {
+  return tradierValidator.report().recording === 'HELD' ? new Set(['tradier']) : new Set();
+}
+
+/** Tradier REST, production host — a sandbox token is refused before the stream opens. */
+const tradierGet = async (path: string, params: Record<string, string>) => {
+  const res = await axios.get(`https://api.tradier.com${path}`, {
+    params,
+    headers: { Authorization: `Bearer ${TRADIER_TOKEN}`, Accept: 'application/json' },
+    timeout: 10_000,
+  });
+  return res.data;
+};
+
+/**
+ * What the stream refused, for `sourceNotes`. NOT_TIMESALE is left out: with
+ * the subscription filtered to timesales it is only heartbeats and session
+ * frames, and a count of those on a status board is noise.
+ */
+function tradierStreamNote(): string | undefined {
+  const parts = (['CANCEL', 'CORRECTION', 'NOT_SUBSCRIBED', 'MALFORMED'] as const)
+    .filter((k) => (tradierRefusals[k] ?? 0) > 0)
+    .map((k) => `${tradierRefusals[k]} ${k.toLowerCase().replace('_', ' ')}`);
+  return parts.length > 0 ? `timesales not ingested: ${parts.join(', ')}` : undefined;
+}
 
 /**
  * What the profile probe concluded about `TRADIER_TOKEN`.
@@ -885,14 +1105,20 @@ let tradierProbe: Promise<void> = Promise.resolve();
  *
  * The token is never logged or included in any recorded message.
  */
+let lastProfileFailure: TradierFailureKind | null = null;
+
 async function probeTradierProfile(host: string): Promise<number | null> {
   try {
     const res = await axios.get(`https://${host}/v1/user/profile`, {
       headers: { Authorization: `Bearer ${TRADIER_TOKEN}`, Accept: 'application/json' },
       timeout: 10_000,
     });
+    lastProfileFailure = null;
     return res.status;
   } catch (err: any) {
+    lastProfileFailure = classifyTradierFailure(err);
+    // A proxy's 403 is not Tradier's answer, so it is not reported as a status.
+    if (lastProfileFailure === 'proxy_refused') return null;
     return err?.response?.status ?? null;
   }
 }
@@ -935,7 +1161,8 @@ async function probeTradierToken(): Promise<void> {
 
   tradierTokenVerdict = 'unknown';
   sourceErrors['tradier_token'] = prod === null
-    ? 'profile probe could not reach api.tradier.com (network or timeout) — token status unknown'
+    ? `profile probe got no answer from api.tradier.com [${lastProfileFailure ?? 'network'}: ` +
+      `${TRADIER_FAILURE_REMEDY[lastProfileFailure ?? 'network']}] — token status unknown`
     : `profile HTTP ${prod} on api.tradier.com — unexpected; token status unknown`;
 }
 
@@ -943,7 +1170,7 @@ function startTradierIngestion(): void {
   tradierProbe = probeTradierToken();
 
   if (!TRADIER_TOKEN) {
-    console.log('[tradier] No token — skipping WebSocket, using simulation');
+    console.log(`[tradier] No token — skipping WebSocket; simulation ${simulationEnabled() ? 'on' : 'off'}`);
     markNoCredentials('tradier', ['TRADIER_TOKEN']);
     startSimulationFeed();
     return;
@@ -976,6 +1203,7 @@ function startTradierIngestion(): void {
   }
 
   async function connect() {
+    if (isShuttingDown()) return;
     try {
       const { sessionid, url } = await mintSessionId();
 
@@ -983,32 +1211,91 @@ function startTradierIngestion(): void {
       // handshake (the sessionid in the first frame is the credential), but it
       // is kept: the session mint fails first today, so this path has never
       // been exercised and there is no way to detect a regression from removing it.
-      tradierWs = new WebSocket(url, {
+      const ws = new WebSocket(url, {
         headers: { Authorization: `Bearer ${TRADIER_TOKEN}` },
+      });
+      tradierWs = ws;
+
+      // Subscribed to option CONTRACTS, chosen by a stated rule. This sent the
+      // underlyings — `['SPY', 'QQQ', 'SPX', …]` — which is a subscription to
+      // SPY's own trades; every one was then dropped for not being shaped like
+      // an option symbol. See `tradierStream.ts` for the three defects that
+      // made this path unable to deliver a single options print.
+      const subscribe = async () => {
+        if (tradierRuleConfig.problems.length > 0) {
+          // A malformed setting would silently change what the record can
+          // contain if it fell back to the default, so nothing is subscribed.
+          sources['tradier'] = 'error';
+          sourceErrors['tradier'] =
+            `stream open, but the contract-selection settings are invalid: ${tradierRuleConfig.problems.join('; ')}`;
+          return;
+        }
+        try {
+          const today = marketDateOf(Date.now()) ?? '';
+          const built = await buildUniverse(tradierGet, WATCHED_SYMBOLS, today, tradierRuleConfig.rule);
+          // The build takes several REST calls. If this socket closed and a
+          // reconnect opened another meanwhile, this result belongs to a dead
+          // session: writing it would replace the live universe and send the
+          // old sessionid on the new socket.
+          if (tradierWs !== ws) return;
+          tradierUniverse = built.contracts;
+          tradierUniverseReport = built.report;
+          tradierValidator.observeUniverse(tradierUniverse, today);
+        } catch (err) {
+          console.error('[tradier] universe build failed:', (err as Error).message);
+        }
+        if (tradierUniverse.size === 0) {
+          // Connected and subscribed to nothing is not `connected`: no option
+          // print can arrive. Said in the errors, where an operator looks first.
+          sources['tradier'] = 'error';
+          sourceErrors['tradier'] =
+            'stream open, but no option contracts could be selected to subscribe to: '
+            + JSON.stringify(tradierUniverseReport?.failures ?? {});
+          return;
+        }
+        if (tradierWs !== ws || isShuttingDown()) return;
+        ws.send(subscriptionFrame([...tradierUniverse.keys()], sessionid));
+        console.log(`[tradier] subscribed to ${tradierUniverse.size} option contracts`);
+      };
+
+      // A socket whose path dies without a FIN never closes, so the reconnect
+      // below never runs and the source reads `connected` while nothing
+      // arrives. Silence past the bound terminates it, which raises `close`.
+      watchLiveness(tradierWs, (silentMs) => {
+        sources['tradier'] = 'error';
+        sourceErrors['tradier'] =
+          `stream silent for ${Math.round(silentMs / 1000)}s (no message and no pong); ` +
+          'connection terminated and reconnecting';
+        console.error(`[tradier] no message or pong for ${Math.round(silentMs / 1000)}s — terminating`);
       });
 
       tradierWs.on('open', () => {
         sources['tradier'] = 'connected';
         delete sourceErrors['tradier'];
         retryDelayMs = BASE_RETRY_MS; // a real connection clears the backoff
-        const msg = JSON.stringify({
-          symbols: WATCHED_SYMBOLS,
-          sessionid,
-          linebreak: true,
-          filter: ['quote', 'trade', 'timesale'],
-        });
-        tradierWs?.send(msg);
         console.log('[tradier] WebSocket connected');
+        void subscribe();
+        // The universe moves with the underlying and with expirations rolling
+        // off. Tradier modifies a subscription in place when the same
+        // sessionid sends a new frame, so no reconnect is needed.
+        tradierUniverseTimer = setInterval(singleFlight('tradier:universe', subscribe), TRADIER_UNIVERSE_REFRESH_MS).unref();
       });
 
       tradierWs.on('message', (raw: Buffer) => {
+        let data: any;
         try {
-          const data = JSON.parse(raw.toString());
-          if (data.type === 'timesale' || data.type === 'trade') {
-            processMarketTick(data, 'tradier');
-          }
+          data = JSON.parse(raw.toString());
         } catch {
           noteUnparsedFrame('tradier');
+          return;
+        }
+        const out = timesaleToPrint(data, tradierUniverse);
+        if ('print' in out) {
+          tradierValidator.observePrint(out.print, Date.now());
+          emitSignals(ingestPrint(out.print));
+        } else {
+          tradierRefusals[out.refused] = (tradierRefusals[out.refused] ?? 0) + 1;
+          tradierValidator.observeRefusal(out.refused);
         }
       });
 
@@ -1019,13 +1306,20 @@ function startTradierIngestion(): void {
       });
 
       tradierWs.on('close', () => {
+        if (tradierUniverseTimer) clearInterval(tradierUniverseTimer);
+        tradierUniverseTimer = null;
         sources['tradier'] = 'error';
+        // Keep a reason already recorded (an error, or the liveness verdict);
+        // otherwise say why the source is not connected.
+        sourceErrors['tradier'] ??= 'stream closed; reconnecting in 5s';
         console.log('[tradier] WS closed — reconnecting in 5s');
+        if (isShuttingDown()) return;
         setTimeout(() => { void connect(); }, 5000);
       });
     } catch (err: any) {
       const status = err.response?.status;
-      const detail = describeHttpError(err);
+      const kind = classifyTradierFailure(err);
+      const detail = `[${kind}: ${TRADIER_FAILURE_REMEDY[kind]}] ${describeHttpError(err)}`;
       console.error('[tradier] connect failed:', detail);
       sources['tradier'] = 'error';
       sourceErrors['tradier'] = detail;
@@ -1054,6 +1348,7 @@ function startTradierIngestion(): void {
       const wait = retryDelayMs;
       retryDelayMs = Math.min(retryDelayMs * 2, MAX_RETRY_MS);
       console.log(`[tradier] retrying in ${Math.round(wait / 1000)}s`);
+      if (isShuttingDown()) return;
       setTimeout(() => { void connect(); }, wait);
     }
   }
@@ -1061,52 +1356,9 @@ function startTradierIngestion(): void {
   void connect();
 }
 
-function processMarketTick(data: any, source: string): void {
-  if (!data.symbol || !data.price || !data.size) return;
-
-  const match = String(data.symbol).match(/^([A-Z]+)(\d{6})([CP])(\d+)$/);
-  if (!match) return; // equity print, not an option
-
-  const [, sym, dateStr, cpFlag, strikeStr] = match;
-  if (!sym || !dateStr || !cpFlag || !strikeStr) return;
-
-  const expiry = `20${dateStr.slice(0, 2)}-${dateStr.slice(2, 4)}-${dateStr.slice(4, 6)}`;
-  const price = parseFloat(data.price);
-  const size = parseInt(data.size, 10);
-  if (!(price > 0) || !(size > 0)) return;
-
-  emitSignals(ingestPrint({
-    id: `${source}-${data.seq ?? `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`}`,
-    ts: data.date ? Number(data.date) : Date.now(),
-    symbol: sym,
-    expiry,
-    strike: parseInt(strikeStr, 10) / 1000,
-    right: cpFlag as 'C' | 'P',
-    price,
-    size,
-    exchange: data.exch ?? 'UNKNOWN',
-    // Quoted NBBO when the feed carries it; without it the engine correctly
-    // refuses to infer a side rather than guessing one.
-    bid: data.bid !== undefined ? parseFloat(data.bid) : undefined,
-    ask: data.ask !== undefined ? parseFloat(data.ask) : undefined,
-    source,
-  }));
-}
-
 // ─── Polygon REST polling ────────────────────────────────────────────────────
 
 const POLYGON_KEY = process.env.POLYGON_API_KEY || '';
-
-/**
- * How many NBBO lookups one poll cycle may spend.
- *
- * The trades poll returns up to 25 prints and each distinct contract costs one
- * additional request, so an unbounded version would multiply this connector's
- * request rate by 25 against a vendor whose free tier allows five calls a
- * minute. Capped and deduped: the busiest contracts in a cycle get a side, the
- * tail stays AMBIGUOUS, and nothing is invented for the ones that miss out.
- */
-const POLYGON_QUOTE_BUDGET = 8;
 
 /** Polygon's contract ticker, e.g. `O:SPY260918C00500000`. Exported for tests. */
 export function polygonOptionTicker(
@@ -1117,21 +1369,7 @@ export function polygonOptionTicker(
   return `O:${underlying.toUpperCase()}${yymmdd}${right}${strike8}`;
 }
 
-/** Why the NBBO half is not contributing, when it is not. Reported separately. */
-let polygonQuoteNote: string | undefined;
-
-/**
- * Frames a streaming source sent that this process could not parse.
- *
- * Both WebSocket handlers ended `} catch {}`. A frame that failed to parse was
- * dropped with no counter, no log and no health signal — so a vendor changing
- * its envelope, or a partial frame, produced a source that was `connected`,
- * receiving bytes, and emitting nothing, with `/api/health` reporting it as
- * working. That is the Stooq failure without even a zero to show for it: the
- * three times this repo has fixed "a source that is down must not present
- * itself as data", the source at least produced something.
- */
-const unparsedFrames: Record<string, number> = {};
+// Unparsed-frame counting lives in `frameHealth.ts`, where connectors can reach it.
 
 /**
  * "Connected, and here is what is missing."
@@ -1140,20 +1378,11 @@ const unparsedFrames: Record<string, number> = {};
  * and incomplete. FRED reporting `error` because one of ten series was
  * discontinued upstream sends an operator hunting a key problem that does not
  * exist — the mirror image of reporting a dead source as `connected`, and just
- * as misleading. This is the same channel `polygonQuoteNote` uses for a trades
- * feed whose NBBO lookups are refused.
+ * as misleading. Chain sources with a partial failure, unparsed frames and
+ * entitlement denials all report through it.
  */
 const connectorNotes: Record<string, string> = {};
 
-function noteUnparsedFrame(source: string): void {
-  unparsedFrames[source] = (unparsedFrames[source] ?? 0) + 1;
-  const n = unparsedFrames[source]!;
-  // Log on the first and then sparsely: a vendor that changes its envelope
-  // produces one per frame, and a log line per frame is its own outage.
-  if (n === 1 || n % 500 === 0) {
-    console.warn(`[${source}] ${n} stream frame(s) could not be parsed`);
-  }
-}
 
 /**
  * The NBBO in force at the moment of a trade, from Polygon.
@@ -1196,137 +1425,43 @@ export async function fetchPolygonNbbo(
   return { bid, ask, ts: Math.round(ns / 1_000_000) };
 }
 
+/**
+ * The Polygon (Massive) options path is NOT STARTED, and says why.
+ *
+ * It polled `/v3/trades/options?limit=25` and read `details.expiration_date`,
+ * `details.strike_price` and `underlying_asset.ticker` off each result. Massive
+ * documents options trades as `/v3/trades/{optionsTicker}` — one contract per
+ * request — so that URL asks for a contract whose ticker is "options"; and a
+ * trade record carries `price`, `size`, `exchange`, `conditions`, the
+ * timestamps and a sequence number, not the contract's details. Every result
+ * would have failed the `!d.expiration_date` guard. On a plan entitled to
+ * options trades the source would have reported `connected` and produced
+ * nothing — the Tradier finding (F-23) in a second connector, F-24. On this
+ * deployment's plan it answered 403, which is the only reason it ever read as
+ * anything but healthy.
+ *
+ * Not repaired here, because the repair is a choice this code cannot make: a
+ * WebSocket plan streaming trades per contract, or a stated per-contract
+ * universe polled over REST the way `tradierStream.ts` subscribes one — at a
+ * request cost that only the plan's limits can size. Until one is chosen the
+ * source reports `error` with this reason, which is true, rather than
+ * `connected`, which was not. `fetchPolygonNbbo` and `polygonOptionTicker`
+ * stay: they address real per-contract endpoints and either design needs them.
+ */
+export const POLYGON_NOT_STARTED =
+  'not started: the options-trades poll addressed /v3/trades/options, but Massive/Polygon ' +
+  'serves options trades per contract (/v3/trades/{optionsTicker}) and the code read contract ' +
+  'details the trade records do not carry, so it could never produce a print. A working path ' +
+  'needs a plan choice: the WebSocket trades feed, or a per-contract universe over REST. See F-24.';
+
 function startPolygonIngestion(): void {
   if (!POLYGON_KEY) {
     markNoCredentials('polygon', ['POLYGON_API_KEY']);
     return;
   }
-
-  // Deliberately not marked 'connected' here. The first poll runs immediately
-  // and reports what actually happened; claiming a connection before one has
-  // succeeded is how a dead key showed as healthy.
-
-  async function poll() {
-    try {
-      // Key goes in the Authorization header, not the query string: the URL
-      // shows up in vendor error bodies and proxy logs, and this error path
-      // now surfaces those bodies through the public /api/health route.
-      const { data } = await axios.get(
-        'https://api.polygon.io/v3/trades/options?limit=25',
-        {
-          timeout: 5000,
-          headers: { Authorization: `Bearer ${POLYGON_KEY}` },
-        }
-      );
-
-      // Recovered: a poll got through, so drop any stale failure reason. Without
-      // this the source stayed 'error' forever after one bad poll.
-      sources['polygon'] = 'connected';
-      delete sourceErrors['polygon'];
-      polygonQuoteNote = undefined;
-
-      if (data?.results) {
-        // One NBBO lookup per distinct contract per cycle, up to the budget.
-        // Two prints on the same contract in one batch share a quote request;
-        // the one asked for is the earliest trade's, so a later print in the
-        // same contract sees a quote at or before its own timestamp too.
-        const quotes = new Map<string, { bid: number; ask: number; ts: number }>();
-        let spent = 0;
-        let quoteFailure: string | undefined;
-
-        for (const t of data.results) {
-          if (spent >= POLYGON_QUOTE_BUDGET) break;
-          const d = t.details ?? {};
-          if (!t.sip_timestamp || !d.expiration_date || !d.strike_price) continue;
-
-          const ticker = polygonOptionTicker(
-            t.underlying_asset?.ticker ?? 'UNK',
-            d.expiration_date,
-            d.contract_type === 'call' ? 'C' : 'P',
-            d.strike_price,
-          );
-          if (quotes.has(ticker)) continue;
-
-          spent++;
-          try {
-            const nbbo = await fetchPolygonNbbo(ticker, Number(t.sip_timestamp));
-            if (nbbo) quotes.set(ticker, nbbo);
-          } catch (err: any) {
-            // Reported, not swallowed — but on its own line. The trades feed is
-            // working (we are inside its success path), and flipping the whole
-            // source to `error` because quotes are not entitled would say the
-            // feed is down when it is delivering prints.
-            quoteFailure = describeHttpError(err);
-            break;
-          }
-        }
-
-        polygonQuoteNote = quoteFailure
-          ? `Trades are flowing; NBBO lookups are failing, so every Polygon signal ` +
-            `stays AMBIGUOUS: ${quoteFailure}`
-          : undefined;
-
-        for (const t of data.results) {
-          if (!t.sip_timestamp || !t.price || !t.size) continue;
-          const details = t.details ?? {};
-          if (!details.expiration_date) continue;
-
-          // Nine lines below, this same possibly-absent field was written as
-          // `strike: details.strike_price ?? 0`. The NBBO lookup knew it could
-          // be missing; the print did not.
-          if (typeof details.strike_price !== 'number' || !(details.strike_price > 0)) continue;
-
-          const nbbo = details.strike_price !== undefined
-            ? quotes.get(polygonOptionTicker(
-                t.underlying_asset?.ticker ?? 'UNK',
-                details.expiration_date,
-                details.contract_type === 'call' ? 'C' : 'P',
-                details.strike_price,
-              ))
-            : undefined;
-
-          emitSignals(ingestPrint({
-            id: `poly-${t.sequence_number ?? `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`}`,
-            ts: Math.round(t.sip_timestamp / 1_000_000),
-            symbol: t.underlying_asset?.ticker ?? 'UNK',
-            expiry: details.expiration_date,
-            strike: details.strike_price,
-            right: details.contract_type === 'call' ? 'C' : 'P',
-            price: t.price,
-            size: t.size,
-            exchange: String(t.exchange ?? 'UNKNOWN'),
-            conditions: Array.isArray(t.conditions) ? t.conditions : [],
-            // Polygon condition 4 marks an Intermarket Sweep Order.
-            iso: Array.isArray(t.conditions) ? t.conditions.includes(4) : undefined,
-            source: 'polygon',
-            // The trades endpoint carries no quote, so the NBBO is fetched
-            // separately, bounded at or before this trade's own timestamp.
-            // `quoteTs` is the quote's real time, not this trade's: the engine
-            // decides whether it is fresh enough to give a side, and a quote it
-            // judges stale leaves the print AMBIGUOUS — which is the correct
-            // outcome, not a failure. Pre-v3 this path fabricated a ±1%
-            // bid/ask and inferred a side from that.
-            bid: nbbo?.bid,
-            ask: nbbo?.ask,
-            quoteTs: nbbo?.ts,
-          }));
-        }
-      }
-    } catch (err: any) {
-      // Every failure is reported, and the vendor's own words are what get
-      // reported. This used to swallow anything that was not a 403 and, for a
-      // 403, substitute a guess ("not included in this Polygon plan") for
-      // Polygon's actual response — which made the health route confidently
-      // wrong about why the feed was down. Polygon names the reason in the
-      // body (NOT_AUTHORIZED vs. an entitlement message); that is the thing
-      // worth reading, so pass it through rather than editorializing.
-      sources['polygon'] = 'error';
-      sourceErrors['polygon'] = describeHttpError(err);
-    }
-  }
-
-  setInterval(poll, 10_000).unref();
-  poll();
+  sources['polygon'] = 'error';
+  sourceErrors['polygon'] = POLYGON_NOT_STARTED;
+  console.log(`[polygon] ${POLYGON_NOT_STARTED}`);
 }
 
 /**
@@ -1365,7 +1500,22 @@ const SIM_SPOTS: Record<string, number> = {
   SPY: 580, QQQ: 480, NVDA: 140, AAPL: 220, TSLA: 250, MSFT: 410, MSTR: 380, AMD: 165,
 };
 
+/**
+ * Read once at module load, like every connector credential. A malformed value
+ * throws here, at boot, rather than being guessed — see `simulationMode.ts`.
+ */
+const simulationDecision: SimulationDecision = resolveSimulationMode();
+
+/** The single gate for every generator below. */
+export function simulationEnabled(): boolean {
+  return simulationDecision.mode === 'on';
+}
+
 function startSimulationFeed(): void {
+  if (!simulationEnabled()) {
+    markSwitchedOff('simulation', simulationDecision.reason);
+    return;
+  }
   if (simInterval) return;
   sources['simulation'] = 'connected';
 
@@ -1535,6 +1685,8 @@ let lastRecovery: RecoveryReport | undefined;
  */
 function startSignalHistory(): void {
   const { store, recorder } = initPersistence();
+  // A source still being validated on its own prints is displayed, not recorded.
+  recorder.holdUntilValidated(heldSources);
 
   // Underlying marks come from Twelve Data's spot cache, and from nowhere else.
   //
@@ -1595,14 +1747,17 @@ function startSignalHistory(): void {
     .catch(() => { /* counted in grader stats */ });
 
   onSignal((sig, origin) => {
+    // Signals finalized during the drain are dropped, not recorded: starting a
+    // write now would extend the drain it is racing. At most the drain window.
+    if (isShuttingDown()) return;
     // Fire-and-forget: recording must never add latency to the live tape or
     // take it down on a database hiccup. Failures are counted in the
     // recorder's stats and surfaced on /api/health.
-    void recorder.record(sig, origin).then(async (res) => {
+    void trackWrite(recorder.record(sig, origin).then(async (res) => {
       if (res.status !== 'RECORDED' || !res.signalKey) return;
       const rec: SignalRecord | undefined = await store.getSignal(res.signalKey);
       if (rec) grader?.register(rec);
-    }).catch(() => { /* counted in recorder stats */ });
+    })).catch(() => { /* counted in recorder stats */ });
   });
 
   // Grade due checkpoints once a minute. The shortest horizon is 15 minutes,
@@ -1652,7 +1807,7 @@ function startSignalHistory(): void {
     });
 
   setInterval(() => {
-    void grader?.tick().catch(() => { /* counted in grader stats */ });
+    if (grader && !isShuttingDown()) void trackWrite(grader.tick()).catch(() => { /* counted in grader stats */ });
 
     const gap = coverage?.tick(sampleCoverage(), Date.now());
     if (gap) {
@@ -1745,7 +1900,11 @@ const noteGap = (gap: CollectionGap) => gapLedger.note(gap);
  * sources that could actually be persisted.
  */
 function sampleCoverage(): CoverageSample {
-  const recordable = RECORDABLE_FOR_COVERAGE.filter((s) => sources[s] === 'connected');
+  // A held source is connected and not recording: counting it as collecting
+  // would mark a window productive while its signals were being kept out of
+  // the record. It is named in the reason instead.
+  const held = heldSources();
+  const recordable = RECORDABLE_FOR_COVERAGE.filter((s) => sources[s] === 'connected' && !held.has(s));
   const stats = describePersistence().recorder;
   // Real signals only. The simulator runs whenever no live feed does, so
   // counting synthetic rows here would report a dead deployment as productive
@@ -1758,7 +1917,7 @@ function sampleCoverage(): CoverageSample {
   // Name the states rather than just the absence, so a reason read months
   // later says whether this was an outage, a missing key or a rights refusal.
   const detail = RECORDABLE_FOR_COVERAGE
-    .map((s) => `${s}=${sources[s] ?? 'unstarted'}`)
+    .map((s) => `${s}=${held.has(s) && sources[s] === 'connected' ? 'connected, held until validated' : sources[s] ?? 'unstarted'}`)
     .join(', ');
   return {
     collecting: false,
@@ -1895,6 +2054,7 @@ function legacyEventToPrint(e: LegacyFlowEvent, source: string): RawPrint | null
 }
 
 function addDarkPoolPrints(): void {
+  if (!simulationEnabled()) return;
   const SYMBOLS = ['SPY', 'QQQ', 'NVDA', 'AAPL', 'TSLA', 'MSFT', 'AMD'];
   const spots: Record<string, number> = {
     SPY: 580, QQQ: 480, NVDA: 140, AAPL: 220, TSLA: 250, MSFT: 410, AMD: 165,
@@ -1930,6 +2090,7 @@ function addDarkPoolPrints(): void {
  * requires. `drainIdle` is bypassed here in favour of an explicit flush.
  */
 function seedInitialData(): void {
+  if (!simulationEnabled()) return;
   const symbols = Object.keys(SIM_SPOTS);
   const now = Date.now();
 
@@ -1977,8 +2138,9 @@ function startCboeOptions(): void {
       sourceErrors['cboe_options'] = describeHttpError(err);
     }
   }
-  void tick();
-  setInterval(() => { void tick(); }, 20_000).unref();
+  const cycle = singleFlight('cboe_options', tick);
+  void cycle();
+  setInterval(cycle, 20_000).unref();
 }
 
 // ─── OCC cleared volume ──────────────────────────────────────────────────────
@@ -1996,6 +2158,9 @@ function startOcc(): void {
       sourceErrors['occ'] = describeHttpError(err);
     }
   }
-  void tick();
-  setInterval(() => { void tick(); }, 300_000).unref();
+  const cycle = singleFlight('occ', tick);
+  void cycle();
+  setInterval(cycle, 300_000).unref();
 }
+
+export { getTreasuryDebt, getCotReports, getEiaReadings };

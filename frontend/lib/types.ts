@@ -49,11 +49,12 @@ export interface FlowEvent {
    */
   is_unusual: boolean
   /**
-   * The rule that made `is_unusual` true, as data, or `null` when nothing
-   * fired (ROADMAP 5.3). The backend derives `is_unusual` from this, so the
-   * two cannot disagree. Render `text`; never restate the threshold here.
+   * The threshold `is_unusual` was decided against, published by the backend
+   * with the event. Optional: a backend older than the field does not send
+   * it, and an alert raised from such an event says the threshold was not
+   * published rather than assuming one.
    */
-  alert_trigger: AlertTrigger | null
+  unusual_threshold?: number
   exchange_count: number
   /**
    * Every venue the contributing records named, and whether the size at each
@@ -155,37 +156,6 @@ export interface DarkPoolResponse {
   disclaimer: string
 }
 
-/**
- * `FlowEvent.alert_trigger` — a fired rule reporting itself. Mirrors
- * `AlertTrigger` in `backend/src/ingestion/flowEngineAdapter.ts`.
- */
-export interface AlertTrigger {
-  rule: 'UNUSUAL_SCORE'
-  field: 'heat_score'
-  op: '>='
-  threshold: number
-  value: number
-  text: string
-}
-
-/**
- * One out-of-band channel the alert reached, or tried to (ROADMAP 5.3).
- *
- * Speech and the desktop notification are rules of their own — heat above a
- * frontend threshold — and they fired with nothing recording that they had.
- * An entry exists only when the channel's rule matched; `delivered` says
- * whether it actually went out, and `reason` says why not (voice off, no
- * permission, no API), because "the rule matched and nothing happened" is a
- * different fact from "the rule did not match".
- */
-export interface AlertChannelFiring {
-  channel: 'SPEECH' | 'DESKTOP'
-  /** The channel's rule, with the value that met it. */
-  rule: string
-  delivered: boolean
-  reason?: string
-}
-
 export interface PowerAlert {
   id: string
   underlying: string
@@ -223,13 +193,39 @@ export interface PowerAlert {
    */
   score_breakdown?: Record<string, number>
   /**
-   * The rule that raised this alert, as the backend stated it. `null` when the
-   * signal came from a backend older than `alert_trigger` — rendered as "rule
-   * not published", never filled in from a threshold restated here.
+   * The rule that raised this alert, and the channels it actually reached
+   * (ROADMAP 5.3).
+   *
+   * The page once described a trigger the code did not implement and credited
+   * a model that did not exist; the answer to that is not better prose about
+   * the rule but the rule itself on every row. Required, so an alert cannot
+   * be constructed without saying why it exists.
    */
-  trigger?: AlertTrigger | null
-  /** Every out-of-band channel whose rule matched, delivered or not. */
-  channels?: AlertChannelFiring[]
+  trigger: AlertTrigger
+}
+
+/** Why an alert was raised and where it went — recorded when it fired. */
+export interface AlertTrigger {
+  /** The score that crossed the line. */
+  heat_score: number
+  /**
+   * The backend's unusual threshold as published on the event, or `null`
+   * when the event did not carry one. Never filled in by the browser: the
+   * threshold's home is the backend, and a guessed number here is a second
+   * copy that is right until it is not.
+   */
+  unusual_threshold: number | null
+  /** Spoken aloud — voice on and heat above `speak_above`. */
+  spoken: boolean
+  speak_above: number
+  /**
+   * A desktop notification was created — heat above `push_above` **and** the
+   * browser granted permission. Recorded as what happened, not what was
+   * eligible: a row claiming a push the OS never showed is the same defect
+   * as a status claiming more than it checked.
+   */
+  pushed: boolean
+  push_above: number
 }
 
 /**
@@ -289,6 +285,25 @@ export interface GEXResponse {
   }
   /** What a reader has to know to read these numbers. See the route. */
   assumptions?: Record<string, string>
+  /**
+   * The chain's own as-of: Cboe's `last_trade_time` for the underlying, read
+   * as New York time and sent as an ISO instant. `null` when the chain carried
+   * no readable time — the backend never puts its own clock here.
+   *
+   * Optional, like the four below, because the recorded `gex.json` predates
+   * them and a backend older than the field answers without it. Absent and
+   * `null` both read as unknown.
+   */
+  asOf?: string | null
+  /** The vendor's timestamp string exactly as sent. */
+  asOfVendor?: string | null
+  /** The underlying price the same chain carried. Never a live quote, never 0. */
+  spot?: number | null
+  /** Which chain field supplied `spot`. */
+  spotField?: 'current_price' | 'close' | null
+  /** The rights registry's DISPLAY class for this chain's dataset, in the running mode. */
+  rights?: { datasetId: string; display: string; mode: string } | null
+  /** When the backend built the response — its clock, not the chain's. */
   updatedAt: string
   /** `'cboe'`, or `null` when no chain has been received. */
   source: 'cboe' | null | string
@@ -458,7 +473,8 @@ export interface SpotQuote {
 export interface NewsItem {
   id: string
   title: string
-  url: string
+  /** null when the vendor's value was not an http(s) URL; render no link. */
+  url: string | null
   /** The outlet that ran it. FMP's feed names none, so: null. */
   publisher: string | null
   /** Which connector carried it. */

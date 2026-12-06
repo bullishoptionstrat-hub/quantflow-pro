@@ -5,9 +5,13 @@
  */
 import axios from 'axios';
 import WebSocket from 'ws';
+import { isShuttingDown } from '../../lifecycle';
+import { noteUnparsedFrame } from '../frameHealth';
+import { watchLiveness } from '../wsLiveness';
 import { numeric } from '../optionalNumber';
 import { describeHttpError } from '../httpError';
 import { scheduleDailyReset } from '../dailyReset';
+import { singleFlight } from '../singleFlight';
 
 const API_KEY = process.env.TWELVE_DATA_API_KEY || '';
 const BASE = 'https://api.twelvedata.com';
@@ -388,6 +392,7 @@ export function getSpotMark(symbol: string): { price: number; asOf: number } | n
 }
 
 function startWebSocket(): void {
+  if (isShuttingDown()) return;
   const ws = new WebSocket(`${WS_URL}?apikey=${API_KEY}`);
 
   ws.on('open', () => {
@@ -431,11 +436,18 @@ function startWebSocket(): void {
         lastDeliveryBySymbol.set(msg.symbol, lastCacheWriteAt);
         onSpotUpdate?.(quote);
       }
-    } catch {}
+    } catch {
+      noteUnparsedFrame('twelvedata');
+    }
   });
 
   ws.on('error', () => {});
-  ws.on('close', () => { setTimeout(startWebSocket, 5000).unref(); });
+  // A socket whose path dies without a FIN never closes, so the reconnect on
+  // `close` never runs. Silence past the bound terminates it. See wsLiveness.ts.
+  watchLiveness(ws, (silentMs) => {
+    console.error(`[twelvedata] no message or pong for ${Math.round(silentMs / 1000)}s — terminating to reconnect`);
+  });
+  ws.on('close', () => { if (isShuttingDown()) return; setTimeout(startWebSocket, 5000).unref(); });
 }
 
 /**
@@ -682,7 +694,7 @@ export async function startTwelveData(): Promise<void> {
   startWebSocket();
   scheduleDailyReset(() => { dailyCreditsUsed = 0; });
   await tick();
-  setInterval(() => { void tick(); }, REST_TICK_MS).unref();
+  setInterval(singleFlight('twelvedata', tick), REST_TICK_MS).unref();
   console.log(
     '[twelvedata] Started — WebSocket streaming + REST rotation every ' +
     `${Math.round(rotationIntervalMs(restSymbols().length) / 60_000)} min`,

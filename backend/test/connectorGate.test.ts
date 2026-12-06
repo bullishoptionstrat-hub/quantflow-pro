@@ -248,6 +248,9 @@ test('MAPPED_SOURCES has not drifted from the registry', () => {
 
 /** One representative source per dataset, for the divergence canary. */
 const SOURCE_FOR_DATASET: Record<string, string> = {
+  TREASURY_FISCALDATA: 'treasury',
+  CFTC_COT: 'cftc',
+  EIA_OPEN_DATA: 'eia',
   TRADIER_STREAM: 'tradier',
   POLYGON_OPTIONS: 'polygon',
   CBOE_CDN_DELAYED_CHAIN: 'cboe',

@@ -193,6 +193,63 @@ export const DATASETS: readonly DatasetRights[] = [
       'use absent written approval, which no code here can verify.',
   },
   {
+    id: 'TREASURY_FISCALDATA',
+    label: 'U.S. Treasury FiscalData — Debt to the Penny',
+    host: 'api.fiscaldata.treasury.gov',
+    display: { PRIVATE_RESEARCH: 'PERMITTED', PUBLIC_COMMERCIAL: 'PERMITTED' },
+    persist: { PRIVATE_RESEARCH: 'PERMITTED', PUBLIC_COMMERCIAL: 'PERMITTED' },
+    // A grant, not a restriction, quoted so the PERMITTED verdict cites the
+    // publisher's words rather than an assumption about government data.
+    quotedRestriction:
+      'The data on this site is available to copy, adapt, redistribute, or ' +
+      'otherwise use for non-commercial and commercial purposes.',
+    termsUrl: 'https://fiscaldata.treasury.gov/about-us/',
+    termsReadAt: '2026-12-03',
+    basis:
+      'The Licensing section of the About Us page grants copying, adaptation, ' +
+      'redistribution and use for non-commercial and commercial purposes. Read ' +
+      'through Firecrawl; the host is refused by this container\'s network policy.',
+  },
+  {
+    id: 'EIA_OPEN_DATA',
+    label: 'U.S. Energy Information Administration — API v2 (petroleum, natural gas)',
+    host: 'api.eia.gov',
+    display: { PRIVATE_RESEARCH: 'PERMITTED', PUBLIC_COMMERCIAL: 'PERMITTED' },
+    persist: { PRIVATE_RESEARCH: 'PERMITTED', PUBLIC_COMMERCIAL: 'PERMITTED' },
+    // A grant, quoted as recorded in docs/FREE_DATA_SOURCES.md. That record
+    // ends the sentence with an ellipsis, so only the part read is quoted.
+    quotedRestriction:
+      'You may use and/or distribute any of our data, files, databases, ' +
+      'reports, graphs, charts, and other information products that are on ' +
+      'our website',
+    termsUrl: 'https://www.eia.gov/about/copyrights_reuse.php',
+    termsReadAt: '2026-12-03',
+    basis:
+      'The copyright and reuse page grants use and distribution of EIA data. ' +
+      'Read through Firecrawl on 2026-12-03 (docs/FREE_DATA_SOURCES.md); the ' +
+      'host is refused by this container\'s network policy. The connector ' +
+      'needs a free EIA_API_KEY.',
+  },
+  {
+    id: 'CFTC_COT',
+    label: 'CFTC Commitments of Traders (Traders in Financial Futures)',
+    host: 'publicreporting.cftc.gov',
+    display: { PRIVATE_RESEARCH: 'PERMITTED', PUBLIC_COMMERCIAL: 'PERMITTED' },
+    persist: { PRIVATE_RESEARCH: 'PERMITTED', PUBLIC_COMMERCIAL: 'PERMITTED' },
+    quotedRestriction:
+      'Government information at the CFTC website is in the public domain. ' +
+      'Public domain information may be freely distributed and copied, but it ' +
+      'is requested that in any subsequent use the CFTC be given appropriate ' +
+      'acknowledgement.',
+    termsUrl: 'https://www.cftc.gov/WebPolicy/index.htm',
+    termsReadAt: '2026-12-03',
+    basis:
+      'The Copyright section of the CFTC Web Policy places government information ' +
+      'in the public domain and asks for acknowledgement, which the macro page ' +
+      'gives. The data is served from the CFTC\'s own Public Reporting ' +
+      'Environment. Read through Firecrawl; the host is refused here.',
+  },
+  {
     id: 'TWELVEDATA_QUOTES',
     label: 'Twelve Data spot quotes (REST + WebSocket)',
     host: 'api.twelvedata.com',
@@ -480,10 +537,25 @@ const SOURCE_TO_DATASET: Readonly<Record<string, string>> = {
   finnhub: 'FINNHUB_QUOTES',
   eventregistry: 'EVENT_REGISTRY_NEWS',
   twelvedata: 'TWELVEDATA_QUOTES',
+  treasury: 'TREASURY_FISCALDATA',
+  cftc: 'CFTC_COT',
+  eia: 'EIA_OPEN_DATA',
 };
 
 export function datasetIdForSource(source: string): string | undefined {
   return SOURCE_TO_DATASET[source];
+}
+
+/**
+ * Whether a source is generated here rather than observed.
+ *
+ * `synthetic` on a print is the producer's own statement, and a producer that
+ * forgets to make it would otherwise put a simulated print in the record as a
+ * real one: SIMULATION is PERMITTED for PERSIST (it raises no rights question),
+ * so the rights gate does not stop it. The dataset decides, not the flag alone.
+ */
+export function isSimulatedSource(source: string): boolean {
+  return SOURCE_TO_DATASET[source] === 'SIMULATION';
 }
 
 export function getDataset(id: string): DatasetRights | undefined {

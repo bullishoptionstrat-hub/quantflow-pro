@@ -5,7 +5,10 @@ services:
     rootDir: backend
     region: ohio
     plan: free
-    buildCommand: npm install && npm run build
+    # --include=dev: NODE_ENV=production below makes npm omit devDependencies,
+    # and `tsc` needs them (typescript, @types/*). Without the flag the build
+    # fails with TS7016 "Could not find a declaration file for module 'express'".
+    buildCommand: npm install --include=dev && npm run build
     startCommand: node dist/server.js
     healthCheckPath: /api/health
     envVars:
@@ -34,6 +37,16 @@ services:
         value: "30"
       - key: TRADIER_TOKEN
         sync: false
+      # Which option contracts the Tradier stream subscribes to. The record
+      # describes this subset and nothing wider; see `tradierCoverage` on
+      # /api/health. A malformed value refuses to subscribe rather than
+      # falling back silently. Defaults: 2 expirations, 5% band, 100 per name.
+      - key: TRADIER_UNIVERSE_EXPIRATIONS
+        value: "2"
+      - key: TRADIER_UNIVERSE_STRIKE_BAND
+        value: "0.05"
+      - key: TRADIER_UNIVERSE_MAX_PER_UNDERLYING
+        value: "100"
       - key: POLYGON_API_KEY
         sync: false
       # Spot quotes for the display board only. Finnhub's terms forbid sharing
@@ -63,6 +76,8 @@ services:
       # connector before `yahoo.ts` ever reads the variable, so declaring it
       # would advertise a switch that does nothing.
       - key: FRED_API_KEY            # free, unlimited: fred.stlouisfed.org/docs/api/api_key.html
+        sync: false
+      - key: EIA_API_KEY             # free: eia.gov/opendata/register.php
         sync: false
       - key: FLASHALPHA_API_KEY
         sync: false
@@ -110,6 +125,14 @@ services:
       # visible in the dashboard rather than folklore.
       - key: DEMO_MODE
         sync: false
+      # ── Simulation ──────────────────────────────────────────────────────
+      # "off" (default) or "on"; anything else throws at startup. Off means no
+      # simulated option prints and no simulated dark-pool prints are produced,
+      # so a keyless deployment shows empty states rather than invented tape.
+      # DEMO_MODE=1 forces it on, under the demo banner.
+      # See backend/src/ingestion/simulationMode.ts.
+      - key: SIMULATION_MODE
+        value: "off"
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_KEY

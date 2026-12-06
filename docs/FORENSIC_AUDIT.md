@@ -1095,6 +1095,139 @@ filled after the view and reads a signal judged before the fill as FINAL.
 
 Eight mutations, one per fix, each fail at least one test.
 
+## F-22 — The durable store had never met a database, and three of its paths broke at production size ✅ FIXED
+
+ROADMAP 1.1d asked for the Supabase store's read paths to run against a real
+Postgres before anything else was built on them. It had been open since PR #66
+because every test of `supabaseStore.ts` used a stub shaped like a PostgREST
+reply, and a stub agrees with whatever query the code builds. The local stack
+in `backend/tools/pgstack/` is PostgreSQL 16 with **every file in `supabase/`
+applied in the documented order**, a real PostgREST 12.2.3, and a shim for the
+three API roles and the `auth` schema. Nothing in it is a real credential: the
+JWT secret is minted per run and the cluster is deleted afterwards.
+`npm run test:pg` drives it, and most of its twenty tests are **differential**:
+the same writes go to this store and to `InMemorySignalStore`, and the answers
+must match.
+
+Three defects came out, none reachable by a stub.
+
+1. **PostgREST echoes the request URL back in `Content-Location`, and Node's
+   `fetch` refuses a response header over 16 KB.** Measured: an `in.(…)` of 200
+   signal keys answers 200; 250 fail in the *client* with
+   `UND_ERR_HEADERS_OVERFLOW`; 2,000 are refused by the server with 400. A
+   64-hex key is 67 bytes once its comma is encoded, so the ceiling is about
+   240 keys. `trackRecord` and `backtest` chunked at **500** keys, and
+   `listUngraded` did not chunk at all — and `recover()` calls it with a limit
+   of 500, which fetches 2,000 rows and puts every key in one URL. So the
+   track record would have failed at about the population where its rates
+   first become publishable, and startup recovery on any busy day. The chunk
+   is now sized in **encoded bytes** (`inListChunks`, 6 KB), under nginx's
+   default 8 KB request-line buffer, since Supabase's gateway limit has not
+   been measured from here.
+2. **`trackRecord` counted a signal under two exclusions.** The memory store
+   applies them in order — synthetic, then event-time-only, then rights — and
+   counts each signal once. The Supabase store's rights count did not exclude
+   event-time-only rows, so a replayed signal from an unverified source was
+   counted twice, and the notes explaining what the report left out added up
+   to more than it dropped.
+3. **The two stores wrote different collision notes.** The durable store's
+   left out the sentence saying what a collision means. Both now read
+   `HISTORY_COLLISION_NOTE`.
+
+One divergence is **refused by name** rather than fixed. The memory store
+implements supersession (correcting a graded outcome) and the Supabase store
+never has: it does not write `supersedes`, and retiring the live row and
+inserting its replacement are two PostgREST requests that cannot be made
+atomic. Nothing in `src/` writes a correction, so no live path changes. But a
+test against the memory store was standing as evidence that corrections work
+in production. The Supabase store now throws a stated error, and a
+single-transaction path (an RPC) is recorded as the missing piece.
+
+What the stack confirmed rather than found: the timeline CHECK, the one-live-
+outcome index, the mark-source and mark-order CHECKs and the immutability
+trigger all refuse what they claim to. `anon` really holds the table grant and
+still reads nothing, because RLS denies it; a privilege that was missing would
+also return an empty answer, which is why the grant is checked first.
+
+**Still not measured: Supabase itself.** This is PostgREST and PostgreSQL. Its
+gateway, pooler and real keys are not here, so 1.1c (probing the real service
+key) is untouched.
+
+Eight mutations, each failing at least one test. Two are caught only by
+`test/inListChunks.test.ts`, which runs on every `npm test`: ignoring URL
+encoding when sizing a chunk, which 64-hex keys never push over the budget,
+and returning to a count-based slice.
+
+## F-23 — The Tradier stream could not deliver a single options print ✅ FIXED (unverified against the vendor)
+
+ROADMAP 1.3 calls funding Tradier "the single highest-leverage act in the
+whole document" and said the connector was already written. It was written,
+and it could not work, for three independent reasons — none visible, because
+the session mint has never succeeded from this repo, so nothing past it has
+run.
+
+1. **It subscribed to the underlyings.** The frame sent `['SPY', 'QQQ', 'SPX',
+   …]`. Tradier's stream takes "equity or option" symbols and streams events
+   for the symbols subscribed, so that is SPY's own tape — and
+   `processMarketTick` dropped every event not shaped like an option symbol.
+   A funded account would have streamed equity ticks into a filter that
+   discards them, under a source reporting `connected`.
+2. **It dropped timesales and kept quote-less trades.** A timesale carries
+   `last`, not `price`, so `!data.price` rejected all of them; the `trade`
+   events that passed carry no bid or ask, so every print would have been
+   AMBIGUOUS. The timesale's `cancel`/`correction` flags were never read.
+3. **The root became the underlying.** An SPXW contract was filed under an
+   underlying called "SPXW", and building identity from the underlying would
+   merge an AM-settled SPX monthly with the PM-settled SPXW weekly sharing its
+   date and strike.
+
+`src/ingestion/tradierStream.ts` subscribes to a stated universe (two nearest
+expirations, strikes within 5% of the last price, at most 100 contracts per
+underlying, nearest first), published on `/api/health` as `tradierUniverse`
+because a contract outside it is never observed and the record describes the
+universe and nothing wider. Timesales become prints carrying their own quote.
+Cancels and corrections are **refused and counted** rather than ingested: this
+path enters through `ingestPrint`, which cannot withdraw an earlier print, and
+routing it through Event Model V2 is its own change. `RawPrint.root` carries
+the root into contract identity, and a root the seam cannot read is refused
+rather than replaced.
+
+**Evidence standing.** Tradier's documentation was surfaced by search on
+2026-10-24 — the hosts are refused by the egress policy — so every payload and
+chain-field mapping is SEARCH_ONLY. Nothing here has run against Tradier. The
+tests drive the documented shapes; the first live session is the measurement.
+Thirteen mutations, each caught; two survived the first draft (a refusal
+asserted on a return value that is empty either way, and a strike band hidden
+behind the cap) and the tests were rewritten until they bit.
+
+## F-24 — The Polygon options poll asked for a contract called "options" ✅ STOPPED (replacement needs a plan choice)
+
+The F-23 lens applied to the second real-time connector. It polled
+`/v3/trades/options?limit=25` and read `details.expiration_date`,
+`details.strike_price` and `underlying_asset.ticker` off each result. Massive
+(formerly Polygon) documents options trades as `/v3/trades/{optionsTicker}`,
+one contract per request, with records carrying price, size, exchange,
+conditions, timestamps and a sequence number — not the contract's details. So
+the URL asked for a contract whose ticker is "options", and any result would
+have failed the `!d.expiration_date` guard. This deployment's plan answered
+403, which is the only reason the source ever read as anything but healthy: on
+an entitled plan it would have reported `connected` and emitted nothing.
+
+It is **not started** now, and reports `error` with the reason
+(`POLYGON_NOT_STARTED`) rather than `disabled` (which means no key) or
+`connected` (which was false). It is not repaired, because the repair is a
+choice the code cannot make — the WebSocket trades feed, or a stated
+per-contract universe over REST sized to a plan's request limits.
+`fetchPolygonNbbo` and `polygonOptionTicker` stay, tested: either design needs
+a per-contract quote at or before the trade. Four tests that pinned the dead
+poll's internals (its quote budget, its dedup, its quote-failure note) were
+removed or narrowed to what still exists; three mutations on the replacement
+guard each fail it.
+
+Evidence standing: the endpoint shape is from Massive's documentation as
+surfaced by search on 2026-10-24; the hosts are refused by the egress policy
+and no key is present in this environment, so it was not measured.
+
 ---
 
 ## Status summary
@@ -1122,3 +1255,6 @@ Eight mutations, one per fix, each fail at least one test.
 | F-19 | Unauthenticated `/api/health` checked one block, not the payload | **FIXED**, 3 tests, 3 mutations — the real router driven, every string scanned at any depth |
 | F-20 | The directive's example session conflict was the transitional encoding | **FIXED** — default identifier beside `v` is EXTENDED; CONFLICT needs an explicit non-default value; fixtures 15–16, 2 mutations |
 | F-21 | Self-audit of the phase: gate arithmetic fitted to itself, unchecked pair trades, absent quote keys read as prices, manifest dates and mode | **FIXED**, 5 tests, 8 mutations |
+| F-24 | Polygon options poll addressed a non-endpoint and read fields trades do not carry | **STOPPED** with a stated reason; replacement awaits a plan choice |
+| F-23 | Tradier stream subscribed to underlyings, dropped timesales, merged SPX/SPXW | **FIXED**, 9 tests, 13 mutations — SEARCH_ONLY until a live session runs it |
+| F-22 | Supabase store never run against a database: `in.(…)` URLs past the client's header limit at production size, a double-counted exclusion, drifted incident note | **FIXED**, 20 Postgres tests + 5 unit, 8 mutations; supersession refused by name; Supabase's own gateway still unmeasured |
