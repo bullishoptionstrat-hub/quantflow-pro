@@ -470,7 +470,7 @@ export default function MacroPage() {
       <PublicDataPanels />
 
       <div style={{ marginTop: 12, fontSize: 10, color: 'var(--text-muted)', textAlign: 'right' }}>
-        FRED data: Federal Reserve Bank of St. Louis · Crypto: CoinGecko · Volatility: CBOE · Futures: Stooq · Debt: U.S. Treasury · Positioning: CFTC
+        FRED data: Federal Reserve Bank of St. Louis · Crypto: CoinGecko · Volatility: CBOE · Futures: Stooq · Debt: U.S. Treasury · Positioning: CFTC · Energy: EIA
       </div>
     </div>
   )

@@ -77,6 +77,8 @@ services:
       # would advertise a switch that does nothing.
       - key: FRED_API_KEY            # free, unlimited: fred.stlouisfed.org/docs/api/api_key.html
         sync: false
+      - key: EIA_API_KEY             # free: eia.gov/opendata/register.php
+        sync: false
       - key: FLASHALPHA_API_KEY
         sync: false
       - key: MARKETDATA_TOKEN

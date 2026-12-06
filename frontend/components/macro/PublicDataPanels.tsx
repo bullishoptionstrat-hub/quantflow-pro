@@ -14,6 +14,16 @@ export interface TreasuryDebt {
   debtHeldByPublic: number | null
   intragovernmentalHoldings: number | null
 }
+/** One EIA series as `/api/macro/eia` publishes it. */
+export interface EiaReading {
+  seriesId: string
+  label: string
+  period: string
+  value: number
+  previousValue: number | null
+  units: string | null
+  frequency: 'weekly' | 'daily'
+}
 export interface CotPosition { long: number | null; short: number | null }
 export interface CotReport {
   code: string
@@ -38,10 +48,18 @@ export function net(p: CotPosition): string {
   return `${n > 0 ? '+' : ''}${n.toLocaleString('en-US')}`
 }
 
-function Empty({ what }: { what: string }) {
+/** Change from the previous period, or `—` when EIA sent no previous value. */
+export function change(r: Pick<EiaReading, 'value' | 'previousValue'>): string {
+  if (r.previousValue === null || !Number.isFinite(r.previousValue)) return '—'
+  const d = r.value - r.previousValue
+  const digits = Math.abs(r.value) >= 1000 ? 0 : 2
+  return `${d > 0 ? '+' : ''}${d.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
+}
+
+function Empty({ what, source = 'the source' }: { what: string; source?: string }) {
   return (
     <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 11 }}>
-      No {what} available — the source has not reported yet. Its status is on the Settings page.
+      No {what} available — {source} has not reported yet. Its status is on the Settings page.
     </div>
   )
 }
@@ -49,17 +67,20 @@ function Empty({ what }: { what: string }) {
 export default function PublicDataPanels() {
   const [debt, setDebt] = useState<TreasuryDebt | null>(null)
   const [cot, setCot] = useState<CotReport[]>([])
+  const [eia, setEia] = useState<EiaReading[]>([])
 
   useEffect(() => {
     let live = true
     async function load() {
-      const [t, c] = await Promise.allSettled([
+      const [t, c, e] = await Promise.allSettled([
         apiFetch('/api/macro/treasury').then(r => (r.ok ? r.json() : null)),
         apiFetch('/api/macro/cot').then(r => (r.ok ? r.json() : null)),
+        apiFetch('/api/macro/eia').then(r => (r.ok ? r.json() : null)),
       ])
       if (!live) return
       setDebt(t.status === 'fulfilled' && t.value?.debt ? t.value.debt : null)
       setCot(c.status === 'fulfilled' && Array.isArray(c.value?.reports) ? c.value.reports : [])
+      setEia(e.status === 'fulfilled' && Array.isArray(e.value?.readings) ? e.value.readings : [])
     }
     load()
     const id = setInterval(load, 5 * 60_000)
@@ -106,6 +127,33 @@ export default function PublicDataPanels() {
             </div>
           </div>
         ) : <Empty what="CFTC positioning" />}
+      </div>
+      <div className="card" data-testid="eia-panel">
+        <div className="card-header"><span style={{ fontWeight: 700, fontSize: 12 }}>🛢 ENERGY (EIA)</span></div>
+        {eia.length > 0 ? (
+          <div style={{ padding: 12, overflowX: 'auto' }}>
+            <table style={{ width: '100%', fontFamily: mono, fontSize: 11, borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ color: 'var(--text-muted)', textAlign: 'right' }}>
+                  <th style={{ textAlign: 'left' }}>Series</th><th>Value</th><th>Chg</th><th>Period</th>
+                </tr>
+              </thead>
+              <tbody>
+                {eia.map(r => (
+                  <tr key={r.seriesId} style={{ textAlign: 'right' }}>
+                    <td style={{ textAlign: 'left' }}>{r.label}</td>
+                    <td>{r.value.toLocaleString('en-US')}{r.units ? ` ${r.units}` : ''}</td>
+                    <td>{change(r)}</td>
+                    <td>{r.period}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 6 }}>
+              Period is the week or day each value is for · Source: U.S. Energy Information Administration
+            </div>
+          </div>
+        ) : <Empty what="EIA energy data" source="the U.S. Energy Information Administration (EIA) source" />}
       </div>
     </div>
   )

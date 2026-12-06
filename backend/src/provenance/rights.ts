@@ -211,6 +211,26 @@ export const DATASETS: readonly DatasetRights[] = [
       'through Firecrawl; the host is refused by this container\'s network policy.',
   },
   {
+    id: 'EIA_OPEN_DATA',
+    label: 'U.S. Energy Information Administration — API v2 (petroleum, natural gas)',
+    host: 'api.eia.gov',
+    display: { PRIVATE_RESEARCH: 'PERMITTED', PUBLIC_COMMERCIAL: 'PERMITTED' },
+    persist: { PRIVATE_RESEARCH: 'PERMITTED', PUBLIC_COMMERCIAL: 'PERMITTED' },
+    // A grant, quoted as recorded in docs/FREE_DATA_SOURCES.md. That record
+    // ends the sentence with an ellipsis, so only the part read is quoted.
+    quotedRestriction:
+      'You may use and/or distribute any of our data, files, databases, ' +
+      'reports, graphs, charts, and other information products that are on ' +
+      'our website',
+    termsUrl: 'https://www.eia.gov/about/copyrights_reuse.php',
+    termsReadAt: '2026-12-03',
+    basis:
+      'The copyright and reuse page grants use and distribution of EIA data. ' +
+      'Read through Firecrawl on 2026-12-03 (docs/FREE_DATA_SOURCES.md); the ' +
+      'host is refused by this container\'s network policy. The connector ' +
+      'needs a free EIA_API_KEY.',
+  },
+  {
     id: 'CFTC_COT',
     label: 'CFTC Commitments of Traders (Traders in Financial Futures)',
     host: 'publicreporting.cftc.gov',
@@ -519,6 +539,7 @@ const SOURCE_TO_DATASET: Readonly<Record<string, string>> = {
   twelvedata: 'TWELVEDATA_QUOTES',
   treasury: 'TREASURY_FISCALDATA',
   cftc: 'CFTC_COT',
+  eia: 'EIA_OPEN_DATA',
 };
 
 export function datasetIdForSource(source: string): string | undefined {
