@@ -98,3 +98,64 @@ test('a prefix of the files reports exactly the whole run cut at the prefix clos
     assert.deepEqual(pre.events.map((e: any) => e.id).sort(), expect.map((e: any) => e.id).sort(), `prefix ${n}`);
   }
 });
+
+// ── The order-flow overlay ──────────────────────────────────────────────────
+
+test('the overlay is computed only on request, and the report says when it was not', () => {
+  const { overlay: _o, ...noOverlay } = config;
+  const r = runStructureReplay({ config: noOverlay, csv: input.csv }) as any;
+  assert.equal(r.status, 'OK');
+  assert.equal(r.report.overlay, null);
+  assert.ok(r.report.notComputed.some((n: any) => n.name === 'ORDER_FLOW_OVERLAY' && n.status === 'UNMEASURABLE'));
+  const full = (runStructureReplay(input) as any).report;
+  assert.ok(full.overlay !== null);
+  assert.ok(!full.notComputed.some((n: any) => n.name === 'ORDER_FLOW_OVERLAY'));
+});
+
+test('a requested overlay without a bin size is refused by name; nothing is defaulted', async () => {
+  const r = await post({ config: { ...config, overlay: {} }, csv: input.csv });
+  assert.equal(r.status, 400);
+  assert.ok(r.json.reasons.some((x: string) => x.startsWith('config.overlay.binSize: required')));
+  for (const bad of [0, -0.1, 'x', null, Number.POSITIVE_INFINITY]) {
+    const b = runStructureReplay({ config: { ...config, overlay: { binSize: bad } }, csv: input.csv });
+    assert.equal(b.status, 'REFUSED', `binSize ${String(bad)}`);
+  }
+  const c = runStructureReplay({ config: { ...config, overlay: { binSize: 0.1, colour: 'red' } }, csv: input.csv });
+  assert.ok(c.status === 'REFUSED' && c.reasons.includes('config.overlay.colour: unknown field'));
+  const d = runStructureReplay({ config: { ...config, overlay: { binSize: 0.1, bandMultiples: [] } }, csv: input.csv });
+  assert.equal(d.status, 'REFUSED');
+  const e = runStructureReplay({ config: { ...config, overlay: 'yes' }, csv: input.csv });
+  assert.ok(e.status === 'REFUSED' && e.reasons.includes('config.overlay: must be an object when present'));
+});
+
+test('the overlay states its proxy nature, its versions and the bin size it used', () => {
+  const o = (runStructureReplay(input) as any).report.overlay;
+  assert.equal(o.proxy, 'OHLCV_PROXY');
+  assert.equal(o.binSize, 0.1);
+  assert.deepEqual(o.bandMultiples, [1, 2]);
+  assert.match(o.orderFlowMethodVersion, /^order-flow-rules\/1:/);
+  assert.match(o.profileMethodVersion, /^profile-rules\/1:/);
+  assert.match(o.scope, /no aggressor/);
+  const custom = (runStructureReplay({ config: { ...config, overlay: { binSize: 0.1, bandMultiples: [1.5] } }, csv: input.csv }) as any).report.overlay;
+  assert.deepEqual(custom.bandMultiples, [1.5]);
+  assert.notEqual(custom.orderFlowMethodVersion, o.orderFlowMethodVersion);
+  const withBands = custom.orderFlow.find((e: any) => e.kind === 'ORDER_FLOW_BAR' && e.bands !== null);
+  assert.deepEqual(withBands.bands.map((b: any) => b.multiple), [1.5]);
+  assert.ok(o.orderFlow.length > 0 && o.profile.length > 0);
+  for (const e of o.orderFlow) if (e.kind !== 'ORDER_FLOW_UNMEASURABLE') assert.equal(e.proxy, 'OHLCV_PROXY');
+  assert.ok(o.profile.some((e: any) => e.kind === 'SESSION_PROFILE'));
+  assert.ok(o.profile.some((e: any) => e.kind === 'INITIAL_BALANCE'));
+  for (const e of [...o.orderFlow, ...o.profile]) for (const b of e.evidence) assert.ok(e.knownAt >= b.closedAt, `${e.id} cites a later bar`);
+});
+
+test('a prefix of the file reports exactly the whole overlay cut at the prefix close', () => {
+  const full = (runStructureReplay(input) as any).report.overlay;
+  const cut = (t: string, n: number) => t.split('\n').slice(0, n + 1).join('\n') + '\n';
+  for (const n of [30, 61, 200, 389]) {
+    const pre = (runStructureReplay({ config, csv: { SPY: cut(input.csv.SPY!, n), QQQ: cut(input.csv.QQQ!, n) } }) as any).report;
+    for (const k of ['orderFlow', 'profile'] as const) {
+      const expect = full[k].filter((e: any) => e.knownAt <= pre.asOf);
+      assert.equal(stableStringify(pre.overlay[k]), stableStringify(expect), `prefix ${n} ${k}`);
+    }
+  }
+});
