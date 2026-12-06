@@ -1,5 +1,6 @@
 'use client'
 import { ticketSummary } from '@/lib/ticketSummary'
+import { parseStructureReport, structureContext, type StructureReportLike } from '@/lib/structureContext'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { CONTRACT_SPECS, SPEC_SOURCE, specFor } from '@/lib/contractSpecs'
 import { etClock, useMarketSession } from '@/lib/marketSession'
@@ -97,6 +98,8 @@ export default function TicketPage() {
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle')
 
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
+  const [structureReport, setStructureReport] = useState<StructureReportLike | null>(null)
+  const [structureError, setStructureError] = useState<string | null>(null)
   const [idea, setIdea] = useState<IdeaPrefill | { error: string } | null>(null)
 
   // A replay idea link fills only fields that are still empty, once, on load.
@@ -165,8 +168,9 @@ export default function TicketPage() {
       clock: clock ? { state: clock.state, nowMinutesEt: clock.nowMinutesEt, closeMinutesEt: clock.closeMinutesEt } : null,
       journal: journalCtx,
       plan: planCtx,
+      structure: structureContext(structureReport, symbol, side, parseField(entry)),
     }
-  }, [symbol, preset, customTickSize, customTickValue, customUnit, contract, side, setupId, model, profile, alsoRequire, answers, narrative, entry, stop, targets, budget, cost, slippage, minR, clock, journalCtx, planCtx])
+  }, [structureReport, symbol, preset, customTickSize, customTickValue, customUnit, contract, side, setupId, model, profile, alsoRequire, answers, narrative, entry, stop, targets, budget, cost, slippage, minR, clock, journalCtx, planCtx])
 
   const result = useMemo(() => evaluateTicket(input), [input])
   const gates = visibleGates(input)
@@ -345,6 +349,21 @@ export default function TicketPage() {
         <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 10 }}>
           Your observations, recorded as yours. Pass only what has closed and you can point to on the chart. Click an answer again to clear it.
         </div>
+        <div style={{ fontSize: 11, marginBottom: 10 }}>
+          <label>Structure report (JSON saved from /structure) — measured findings can only fail a gate, never pass one{' '}
+            <input type="file" accept=".json,application/json" aria-label="Structure report JSON" onChange={async (e) => {
+              const f = e.target.files?.[0]
+              if (!f) { setStructureReport(null); setStructureError(null); return }
+              let raw: unknown = null
+              try { raw = JSON.parse(await f.text()) } catch { setStructureReport(null); setStructureError('That file is not JSON.'); return }
+              const r = parseStructureReport(raw)
+              if (typeof r === 'string') { setStructureReport(null); setStructureError(r) } else { setStructureReport(r); setStructureError(null) }
+            }} />
+          </label>
+          {structureError && <div role="alert" style={{ color: '#ef4444' }}>{structureError}</div>}
+          {input.structure && !input.structure.applicable && <div role="status" style={{ color: '#fbbf24' }}>{input.structure.reason}</div>}
+          {input.structure?.applicable && <div role="status" style={{ color: 'var(--text-muted)', fontFamily: MONO }}>USER IMPORT · {input.structure.symbol} · {input.structure.version} · untuned, not evidence of an edge</div>}
+        </div>
         {gates.map(({ def, required }) => {
           const a = answers[def.id]
           return (
@@ -366,6 +385,12 @@ export default function TicketPage() {
                   <code style={{ fontFamily: MONO, fontSize: 10, color: 'var(--text-muted)' }}>{def.code}</code>{' '}
                   <span style={{ fontSize: 10, color: required ? '#fbbf24' : 'var(--text-muted)' }}>{required ? 'REQUIRED' : 'optional — recorded, does not gate'}</span>
                 </div>
+                {(() => {
+                  const g = result.gates.find((x) => x.id === def.id)
+                  return g?.source === 'COMPUTED'
+                    ? <div data-testid={`measured-fail-${def.id}`} style={{ color: '#ef4444', fontFamily: MONO, fontSize: 11 }}>COMPUTED FAIL · {g.detail}</div>
+                    : g?.measured ? <div data-testid={`measured-${def.id}`} style={{ color: 'var(--text-muted)', fontFamily: MONO, fontSize: 11 }}>MEASURED · {g.measured}</div> : null
+                })()}
                 <div style={{ color: 'var(--text-secondary)' }}>Pass: {def.pass}</div>
                 <div style={{ color: 'var(--text-muted)' }}>Fail: {def.fail}</div>
               </div>

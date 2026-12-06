@@ -178,6 +178,10 @@ export function StructureReportView({ report }: { report: StructureReport }) {
     <>
       <Panel title="STRUCTURE REPORT" code="USER IMPORT">
         <p style={{ fontSize: 12 }}>{report.scope}</p>
+        <button type="button" style={{ fontFamily: MONO, fontSize: 11, marginBottom: 8 }} onClick={() => {
+          const url = URL.createObjectURL(new Blob([JSON.stringify(report)], { type: 'application/json' }))
+          const a = document.createElement('a'); a.href = url; a.download = `structure-${report.symbol}.json`; a.click(); URL.revokeObjectURL(url)
+        }}>SAVE REPORT JSON (for /ticket)</button>
         <div style={{ fontFamily: MONO, fontSize: 11, wordBreak: 'break-all' }}>
           <div>method {report.methodVersion} · rules {report.rulesVersion}</div>
           <div>config {report.configHash}</div>
