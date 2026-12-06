@@ -35,6 +35,7 @@
  * labelled as such in the export. Measured here: the session window, the
  * reward, the plan's own gate, and the plan's and journal's tightenings.
  */
+import { STRUCTURE_GATE_IDS, type StructureContext } from './structureContext'
 import type { MarketSession } from './marketSession'
 import { sizePosition, type Side, type SizingResult, type SizingSpec } from './riskSize'
 
@@ -369,6 +370,8 @@ export interface TicketInput {
   journal?: JournalContext | null
   /** Today's daily plan. Absent or null: not consulted, and the plan gate waits. */
   plan?: PlanContext | null
+  /** Structure-engine findings over imported bars. Tighten-only: can fail a gate, never pass one. */
+  structure?: StructureContext | null
 }
 
 export type GateStatus = 'PASS' | 'FAIL' | 'UNANSWERED' | 'UNMEASURABLE'
@@ -381,6 +384,8 @@ export interface GateResult {
   source: 'TRADER' | 'COMPUTED'
   status: GateStatus
   detail: string
+  /** What the structure engine found for this gate, shown beside the answer. Never a pass. */
+  measured?: string
 }
 
 export interface Blocker { code: BlockerCode; reason: string }
@@ -537,6 +542,19 @@ export function evaluateTicket(input: TicketInput): TicketResult {
       })
     }
   }
+  // Structure findings over imported bars: a FAIL replaces the trader's answer
+  // (PASS or unanswered) with a COMPUTED FAIL; anything else is evidence only.
+  const sc = input.structure
+  if (sc?.applicable) {
+    for (const id of STRUCTURE_GATE_IDS) {
+      const g = gates.find((x) => x.id === id)
+      const f = sc.findings[id]
+      if (!g || !f) continue
+      if (f.status === 'FAIL') Object.assign(g, { status: 'FAIL', source: 'COMPUTED', detail: `Measured on imported bars: ${f.evidence}` })
+      g.measured = `${f.status === 'FAIL' ? 'FAIL' : f.status === 'UNMEASURABLE' ? 'UNMEASURABLE' : 'NO FINDING AGAINST'} · ${f.evidence}`
+    }
+  }
+
   const lockReasons = dailyLockReasons(j, input.plan)
   const lock = gates.find((g) => g.id === 'dailyLock')
   if (lock && lockReasons.length) {
