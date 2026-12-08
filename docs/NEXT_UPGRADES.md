@@ -205,3 +205,23 @@ same-bar-both-levels classification are untouched (decisions pending).
    `join(',')` with no guard at all; it now goes through `lib/flowCsv.ts`.
 
 Not done: (c) the n<30 indicator consistency check across pages.
+
+## Chosen 2026-12-08 (after #170)
+
+Phase 6's analytics (equity curve with drawdown, the process-vs-outcome matrix,
+breakdowns by playbook and killzone) are built; what was missing is a path for
+paper fills to reach the journal. `lib/paperJournal.ts` (`paperEntry`) had no
+caller outside its tests, because nothing outside tests ran the backtester.
+Split in two, as the ledger was (#168/#170):
+
+1. **PR A (this one): `POST /api/setups/backtest`**, exploratory only, on the
+   replay's tier, cap and rate bucket, with a recorded fixture of every trade
+   state the page must render.
+2. **PR B (next): a backtest panel on `/setups`** with every input empty (risk
+   limits, fill rule, walk-forward, costs), and trade → journal import as
+   `PAPER` through `paperEntry`. Import must be idempotent per report and
+   trade, and a test must hold that PAPER rows leave LIVE `journalStats`,
+   `priorAttempts` and `stopOutsOn` unchanged.
+
+Not picked: anything on the standing skip list (paid data, production
+migrations, secrets, playbook definitions, a real sensitivity grid).
