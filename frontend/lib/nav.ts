@@ -38,6 +38,7 @@ export const NAV: readonly NavItem[] = [
   { href: '/heat-map',     icon: '🗺', label: 'Heat Map',         badge: null,  group: 'flow', key: 'h' },
   { href: '/gex',          icon: 'Γ',  label: 'GEX Levels',       badge: null,  group: 'analytics', short: 'GEX', key: 'x' },
   { href: '/structure',    icon: '⌗',  label: 'Structure Map',    badge: 'NEW', group: 'analytics', key: 'm' },
+  { href: '/ledger',       icon: '⚖',  label: 'Level Ledger',     badge: 'NEW', group: 'analytics', key: 'l' },
   { href: '/setups',       icon: '⟲',  label: 'Setup Replay',     badge: 'NEW', group: 'analytics', key: 's' },
   { href: '/backtest',     icon: '⏮', label: 'Scanner Backtest', badge: 'NEW', group: 'analytics', key: 'b' },
   { href: '/macro',        icon: '📊', label: 'Macro',            badge: 'NEW', group: 'analytics', key: 'e' },

@@ -7,6 +7,7 @@ import {
   ageText, distanceText, etDateTime, gexChainFor, gexContext,
   type GexContext, type OiStrike,
 } from '@/lib/gexContext'
+import { baseRateFor, killzoneOfMinutes, KILLZONE_LABEL, type LedgerResponse } from '@/lib/ledger'
 
 /**
  * Reference levels from the instrument's own delayed Cboe chain, beside the
@@ -28,7 +29,28 @@ const NOTE: CSSProperties = { fontSize: 11, color: 'var(--text-muted)', lineHeig
 /** How often the chain is re-read. The backend refreshes a symbol every ~2 min. */
 const POLL_MS = 60_000
 
-function Level({ name, level, empty, noDistance }: { name: string; level: OiStrike | null; empty: string; noDistance: string }) {
+/**
+ * The ledger's base rate for a level of this type, in the current killzone, as
+ * text. It is a reference like the level itself: it never reaches a gate.
+ */
+export interface LedgerLookup {
+  text: (levelType: string) => string
+}
+
+export function ledgerLookup(ledger: PanelState<LedgerResponse>, symbol: string, nowMinutesEt: number | null): LedgerLookup {
+  const kz = killzoneOfMinutes(nowMinutesEt)
+  return {
+    text: (levelType) => {
+      if (ledger.status === 'loading') return 'ledger: reading…'
+      if (ledger.status === 'unauthorized') return 'ledger: refused this session — no base rate shown'
+      if (ledger.status === 'unreachable') return 'ledger: did not answer — no base rate shown'
+      if (kz === null) return 'ledger: killzone unknown (no backend clock) — no base rate shown'
+      return `ledger L-001 · ${KILLZONE_LABEL[kz]}: ${baseRateFor(ledger.data, { symbol, levelType, killzone: kz }).text}`
+    },
+  }
+}
+
+function Level({ name, level, empty, noDistance, baseRate }: { name: string; level: OiStrike | null; empty: string; noDistance: string; baseRate: string }) {
   return (
     <div style={ROW} data-testid="gex-level">
       <span style={NAME}>{name}</span>
@@ -42,6 +64,7 @@ function Level({ name, level, empty, noDistance }: { name: string; level: OiStri
       ) : (
         <span style={{ ...VALUE, color: 'var(--text-muted)' }}>{empty}</span>
       )}
+      <span data-testid="gex-base-rate" style={{ ...NOTE, width: '100%' }}>{baseRate}</span>
     </div>
   )
 }
@@ -69,7 +92,7 @@ function Provenance({ ctx, now }: { ctx: GexContext; now: number }) {
   )
 }
 
-function ChainBody({ ctx, now }: { ctx: GexContext; now: number }) {
+function ChainBody({ ctx, now, ledger }: { ctx: GexContext; now: number; ledger: LedgerLookup }) {
   if (!ctx.available) {
     return (
       <div data-testid="gex-empty" style={NOTE}>
@@ -81,12 +104,12 @@ function ChainBody({ ctx, now }: { ctx: GexContext; now: number }) {
   const noDistance = ctx.spotPublished ? 'the chain carried no spot' : "this backend does not publish the chain's spot"
   return (
     <>
-      <Level name="Max call OI strike (all expiries)" level={ctx.maxCallOi} empty="no call open interest in this chain" noDistance={noDistance} />
-      <Level name="Max put OI strike (all expiries)" level={ctx.maxPutOi} empty="no put open interest in this chain" noDistance={noDistance} />
+      <Level baseRate={ledger.text('CALL_WALL')} name="Max call OI strike (all expiries)" level={ctx.maxCallOi} empty="no call open interest in this chain" noDistance={noDistance} />
+      <Level baseRate={ledger.text('PUT_WALL')} name="Max put OI strike (all expiries)" level={ctx.maxPutOi} empty="no put open interest in this chain" noDistance={noDistance} />
       {z.status === 'PRESENT' ? (
         <>
-          <Level name={`Same-day (0DTE) max call OI strike · ${z.expiry}`} level={z.maxCallOi} empty="no same-day call open interest" noDistance={noDistance} />
-          <Level name={`Same-day (0DTE) max put OI strike · ${z.expiry}`} level={z.maxPutOi} empty="no same-day put open interest" noDistance={noDistance} />
+          <Level baseRate={ledger.text('CALL_WALL_0DTE')} name={`Same-day (0DTE) max call OI strike · ${z.expiry}`} level={z.maxCallOi} empty="no same-day call open interest" noDistance={noDistance} />
+          <Level baseRate={ledger.text('PUT_WALL_0DTE')} name={`Same-day (0DTE) max put OI strike · ${z.expiry}`} level={z.maxPutOi} empty="no same-day put open interest" noDistance={noDistance} />
         </>
       ) : (
         <div style={ROW} data-testid="gex-zero-dte">
@@ -115,20 +138,26 @@ function ChainBody({ ctx, now }: { ctx: GexContext; now: number }) {
   )
 }
 
-export function GexContextPanel({ symbol }: { symbol: string }) {
+/** `nowMinutesEt` is the backend's New York clock, as the ticket already reads it; null when it has not answered. */
+export function GexContextPanel({ symbol, nowMinutesEt = null }: { symbol: string; nowMinutesEt?: number | null }) {
   const choice = gexChainFor(symbol)
   const chain = choice.kind === 'CHAIN' ? choice.chain : null
   const [panel, setPanel] = useState<PanelState<GEXResponse>>({ status: 'loading' })
   const [now, setNow] = useState(() => Date.now())
+  const [ledger, setLedger] = useState<PanelState<LedgerResponse>>({ status: 'loading' })
 
   useEffect(() => {
     if (chain === null) return
     let alive = true
     setPanel({ status: 'loading' })
     const load = async () => {
-      const p = await loadPanel<GEXResponse>(`/api/gex?symbol=${chain}`, (b) => b as GEXResponse)
+      const [p, l] = await Promise.all([
+        loadPanel<GEXResponse>(`/api/gex?symbol=${chain}`, (b) => b as GEXResponse),
+        loadPanel<LedgerResponse>('/api/ledger', (b) => b as LedgerResponse),
+      ])
       if (alive) {
         setPanel(p)
+        setLedger(l)
         setNow(Date.now())
       }
     }
@@ -172,7 +201,7 @@ export function GexContextPanel({ symbol }: { symbol: string }) {
       {chain !== null && panel.status === 'unreachable' && (
         <div style={NOTE}>The backend did not answer for /api/gex, so no levels are shown.</div>
       )}
-      {ctx && <ChainBody ctx={ctx} now={now} />}
+      {ctx && <ChainBody ctx={ctx} now={now} ledger={ledgerLookup(ledger, ctx.symbol, nowMinutesEt)} />}
     </Panel>
   )
 }

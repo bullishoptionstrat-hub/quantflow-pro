@@ -83,6 +83,7 @@ export const config = {
     '/gex/:path*',
     '/heat-map/:path*',
     '/journal/:path*',
+    '/ledger/:path*',
     '/macro/:path*',
     '/morning/:path*',
     '/news/:path*',

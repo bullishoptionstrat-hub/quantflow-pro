@@ -241,7 +241,7 @@ describe('the GEX panel', () => {
     const { GexContextPanel } = await import('@/components/ticket/GexContextPanel')
     render(<GexContextPanel symbol="SPY" />)
     await waitFor(() => expect(screen.getByText('Max call OI strike (all expiries)')).toBeDefined())
-    expect(calls).toEqual(['/api/gex?symbol=SPY'])
+    expect(calls).toEqual(['/api/gex?symbol=SPY', '/api/ledger'])
     const prov = screen.getByTestId('gex-provenance').textContent ?? ''
     expect(prov).toMatch(/Source CBOE/)
     expect(prov).toMatch(/DELAYED 15 MIN/)

@@ -350,7 +350,8 @@ describe('GEX context is beside the ticket, never in it', () => {
     expect(start).toBeGreaterThan(0)
     const inputBlock = page.slice(start, page.indexOf('const result = useMemo(', start))
     expect(inputBlock).not.toMatch(/gex/i)
-    expect(page).toMatch(/<GexContextPanel symbol=\{symbol\} \/>/)
+    // The panel takes the symbol and the backend's clock (for the ledger's killzone) — nothing from the ticket's input.
+    expect(page).toMatch(/<GexContextPanel symbol=\{symbol\} nowMinutesEt=\{clock\?\.nowMinutesEt \?\? null\} \/>/)
   })
 })
 
