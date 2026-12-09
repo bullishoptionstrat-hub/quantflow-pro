@@ -12,7 +12,7 @@
  * - the page has at least one heading, so a screen-reader user can find it.
  * And on the layout: a skip link to `<main id="main">`, which is focusable.
  */
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test, vi, beforeAll } from 'vitest'
 import { render, cleanup, fireEvent, screen } from '@testing-library/react'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -60,6 +60,13 @@ function nameOf(el: Element): string {
 const PAGES = pages()
 
 describe('every page meets the accessibility floor', () => {
+  // Importing a page compiles it. The calculator pulls in a chart library, and
+  // on a cold transform cache that alone outran the 5s test budget when this
+  // file ran first. Compile every page here, under the mocks above, so each
+  // page's test measures the page and not the compiler.
+  beforeAll(async () => {
+    for (const file of PAGES) await import(/* @vite-ignore */ file)
+  }, 180_000)
   test('the walk found the pages', () => {
     expect(PAGES.length).toBeGreaterThanOrEqual(20)
   })

@@ -6,6 +6,9 @@ import { Panel } from '@/components/hud/Panel'
 import { ideaLinkQuery, ideaPrefill } from '@/lib/replayIdea'
 import { BarPreflight } from '@/components/setups/BarPreflight'
 import { replayCsv } from '@/lib/replayCsv'
+import { missingInputs, type Inputs } from '@/lib/setupInputs'
+
+export { missingInputs, type Inputs }
 
 /**
  * Replay the setup engine over bars the trader imports.
@@ -43,29 +46,6 @@ type State =
   | { kind: 'refused'; reasons: string[] }
   | { kind: 'error'; message: string }
   | { kind: 'ok'; report: ReplayReport }
-
-export interface Inputs {
-  symbolA: string; symbolB: string
-  fileA: string | null; fileB: string | null
-  marks: '' | 'OPEN' | 'CLOSE'
-  cost: string
-}
-
-/** Which required inputs are missing or unreadable. Empty means ready. */
-export function missingInputs(i: Inputs): string[] {
-  const m: string[] = []
-  const a = i.symbolA.trim().toUpperCase(), b = i.symbolB.trim().toUpperCase()
-  if (a === '') m.push('Symbol A')
-  if (b === '') m.push('Symbol B (SMT pair)')
-  if (a !== '' && a === b) m.push('Two different symbols')
-  if (i.fileA === null) m.push('CSV for symbol A')
-  if (i.fileB === null) m.push('CSV for symbol B')
-  if (i.marks === '') m.push('Timestamp convention')
-  const c = i.cost.trim()
-  if (c === '') m.push('Round-trip cost per unit')
-  else if (!Number.isFinite(Number(c)) || Number(c) < 0) m.push('Round-trip cost per unit (a non-negative number)')
-  return m
-}
 
 const fmtTime = (ms: number) => new Date(ms).toISOString().replace('T', ' ').slice(0, 16) + 'Z'
 

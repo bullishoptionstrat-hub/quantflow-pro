@@ -204,9 +204,14 @@ export function realizedOf(e: JournalEntry): { realized: Realized | null; proble
 export function autoTagsOf(e: JournalEntry, all: readonly JournalEntry[]): AutoTag[] {
   const tags: AutoTag[] = []
   if (!wasTaken(e)) return tags
-  if (e.ticket.state !== 'APPROVED_TRADE') tags.push('TOOK_BLOCKED_TICKET')
+  // Taking a ticket and sizing it are a trader's acts. Nobody took a PAPER
+  // fill (the backtester filled it) and its units were chosen at import, so
+  // these two describe no one's conduct there. LIVE keeps both, and every LIVE
+  // figure filters by account.
+  const traderEntered = accountOf(e) === 'LIVE'
+  if (traderEntered && e.ticket.state !== 'APPROVED_TRADE') tags.push('TOOK_BLOCKED_TICKET')
   const planned = e.ticket.plan.units
-  if (e.fill && planned !== null && e.fill.units > planned) tags.push('OVERSIZED')
+  if (traderEntered && e.fill && planned !== null && e.fill.units > planned) tags.push('OVERSIZED')
   const stop = e.ticket.plan.stop
   if (e.actualStop !== null && stop !== null && e.ticket.direction) {
     const further = e.ticket.direction === 'LONG' ? e.actualStop < stop : e.actualStop > stop
