@@ -1,5 +1,6 @@
 'use client'
 import { SetupReplay } from '@/components/setups/SetupReplay'
+import { BacktestPanel } from '@/components/setups/BacktestPanel'
 
 export default function SetupsPage() {
   return (
@@ -11,6 +12,7 @@ export default function SetupsPage() {
         </p>
       </div>
       <SetupReplay />
+      <BacktestPanel />
     </div>
   )
 }

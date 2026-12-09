@@ -20,6 +20,7 @@ import express, { Router, Request, Response } from 'express';
 import { runSetupReplay } from '../research/setupReplay';
 import { preflightBars } from '../market/barPreflight';
 import { runStructureReplay } from '../research/structureReplay';
+import { runBacktest } from '../backtest/engine';
 
 /** Whole request body, both CSVs and the config together. */
 export const SETUP_REPLAY_MAX_BYTES = 2 * 1024 * 1024;
@@ -85,6 +86,22 @@ router.post('/structure', (req: Request, res: Response) => {
   const pre = bodyRefusals(req.body);
   if (pre.length > 0) return res.status(400).json({ status: 'REFUSED', reasons: pre });
   const result = runStructureReplay({ config: req.body.config, csv: req.body.csv as Record<string, string> });
+  return res.status(result.status === 'OK' ? 200 : 400).json(result);
+});
+
+/**
+ * POST /api/setups/backtest — the event-driven backtester over uploaded bars.
+ * Body { config: BacktestConfig, csv }: the replay config plus `risk`, `fill`
+ * and `walkForward`, none with a default. Calls `runBacktest` with no plan, so
+ * the report is always `mode: 'EXPLORATORY'`. The engine's holdout entry
+ * point writes a lock file and is never imported here (a source scan in
+ * `backtestEngine.test.ts` holds that), and `bodyRefusals` refuses a `plan`.
+ * Same tier, body cap and rate bucket as /replay. Nothing is stored.
+ */
+router.post('/backtest', (req: Request, res: Response) => {
+  const pre = bodyRefusals(req.body);
+  if (pre.length > 0) return res.status(400).json({ status: 'REFUSED', reasons: pre });
+  const result = runBacktest({ config: req.body.config, csv: req.body.csv as Record<string, string> });
   return res.status(result.status === 'OK' ? 200 : 400).json(result);
 });
 
