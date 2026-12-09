@@ -278,6 +278,53 @@ test('AMBIGUOUS side never carries a direction', () => {
   }
 });
 
+// ─── Overnight (ROADMAP 5.2) ────────────────────────────────────────────────
+
+test('OvernightFlowResponse matches what /api/flow/overnight returns', () => {
+  // The route was new when the morning view was written, so its frontend
+  // tests were built around a hand-made envelope. This is the recording that
+  // was missing: a capture of the real route, held to the declared shape.
+  const body = load('overnight');
+  assertDeclaredFieldsExist('OvernightFlowResponse', body);
+  assertDeclaredFieldsExist('OvernightWindow', body.window);
+  assert.equal(body.window.authority, 'EXCHANGE_REGULAR_SESSION');
+  assert.ok(['ESTABLISHED', 'UNKNOWN'].includes(body.window.state));
+  assert.equal(body.count, body.data.length, 'count is the rows, not a separate claim');
+  assert.equal(body.synthetic, body.data.filter((r: any) => r.synthetic === true).length);
+  // The rows are FlowEvents, so the same contract the feed holds applies here.
+  if (body.data.length > 0) assertDeclaredFieldsExist('FlowEvent', body.data);
+  assert.equal(typeof body.coverage.complete, 'boolean');
+  assert.ok(body.coverage.basis.length > 20, 'coverage states its basis');
+  // Any row selected must lie inside the window it was selected by.
+  if (body.window.state === 'ESTABLISHED') {
+    const from = Date.parse(body.window.from), to = Date.parse(body.window.to);
+    for (const r of body.data) {
+      const t = Date.parse(r.created_at);
+      assert.ok(t >= from && t <= to, `${r.id} at ${r.created_at} is outside [${body.window.from}, ${body.window.to}]`);
+    }
+  }
+});
+
+// ─── Volatility (ROADMAP 5.4) ───────────────────────────────────────────────
+
+test('VolResponse matches what /api/gex/vol returns', () => {
+  const body = load('vol');
+  assertDeclaredFieldsExist('VolResponse', body);
+  assert.equal(body.ivRank, null);
+  assert.equal(body.ivPercentile, null);
+  assert.ok(body.ivRankUnavailable.length > 20, 'the refusal carries its reason');
+  assert.ok(body.realData && body.termStructure, 'the fixture was captured on a box where Cboe answered');
+  assertDeclaredFieldsExist('TermPoint', body.termStructure.points);
+  assert.equal(body.termStructure.ivUnits, 'FRACTION');
+  assert.equal(body.termStructure.iv30Units, 'PERCENT');
+  for (const p of body.termStructure.points) {
+    // A one-sided ATM is skew, not level: callIv and putIv are both set or neither.
+    assert.equal(p.callIv === null, p.putIv === null, `${p.expiry}: one side only`);
+    assert.equal(p.atmIv === null, p.callIv === null, `${p.expiry}: mean without both sides`);
+    assert.ok(p.ivMissing <= p.contracts);
+  }
+});
+
 // ─── Health ─────────────────────────────────────────────────────────────────
 
 test('the settings page reads fields /api/health actually sends', () => {

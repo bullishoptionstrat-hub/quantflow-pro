@@ -1,5 +1,6 @@
 'use client'
 import { GEXChart } from '@/components/gex/GEXChart'
+import { TermStructure } from '@/components/gex/TermStructure'
 
 export default function GEXPage() {
   return (
@@ -10,9 +11,10 @@ export default function GEXPage() {
             Flip Point". The dealer book is an assumption (the backend states it
             on the payload), no level here is tested as support or resistance,
             and the backend publishes no flip today. */}
-        <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>Gamma exposure by strike, modelled from a delayed options chain · calls counted positive and puts negative, an assumption about the dealer book that open interest cannot show · a flip is drawn only if the backend publishes one</p>
+        <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>Gamma exposure by strike, modelled from a delayed options chain · calls counted positive and puts negative, an assumption about the dealer book that open interest cannot show · a flip is drawn only if the backend publishes one · ATM IV term structure</p>
       </div>
       <GEXChart />
+      <TermStructure />
     </div>
   )
 }
