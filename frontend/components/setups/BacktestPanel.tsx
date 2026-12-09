@@ -4,6 +4,7 @@ import { apiFetch } from '@/lib/apiFetch'
 import { Panel } from '@/components/hud/Panel'
 import { backtestBody, EMPTY_BACKTEST, missingBacktestInputs, num, type BacktestInputs, type Inputs } from '@/lib/setupInputs'
 import { useJournal } from '@/lib/journalStore'
+import { MIN_SAMPLE } from '@/lib/journal'
 import { importBacktestTrades, tradeRefusal, type PlaybookBacktestReport, type PlaybookSummary } from '@/lib/backtestImport'
 
 /**
@@ -60,7 +61,7 @@ export function BacktestPanel() {
       <Panel title="PLAYBOOK BACKTEST" code="EXPLORATORY">
         <p style={{ fontSize: 12, margin: '0 0 12px' }}>
           Runs the event-driven backtester (paper OMS, risk gates, walk-forward) over 1-minute bars you import.
-          <strong> Exploratory only: not evidence of an edge.</strong> Rates are withheld below 30 decided trades. Nothing is stored.
+          <strong> Exploratory only: not evidence of an edge.</strong> Rates are withheld below {MIN_SAMPLE} decided trades. Nothing is stored.
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
           {text('symbolA', 'Backtest symbol A')}
