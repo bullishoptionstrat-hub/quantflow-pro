@@ -19,7 +19,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import {
   DEFAULT_PARAMS, STRUCTURE_METHOD_VERSION, STRUCTURE_RULES_VERSION, StructureParams,
   methodVersionFor, methodVersionOf, paramRefusals, resolveParams,
@@ -27,6 +27,9 @@ import {
 import { stripComments } from './zeroDefaults';
 
 const SRC = join(__dirname, '..', 'src');
+
+/** A path under src/, written with '/' on every platform, so lists and the hash do not depend on the OS. */
+const srcPath = (f: string) => relative(SRC, f).split(sep).join('/');
 const STRUCTURE = join(SRC, 'structure');
 const BAR = join(SRC, 'market', 'bar.ts');
 
@@ -49,7 +52,7 @@ function normalisedSourceHash(): string {
   // profile.ts and orderFlow.ts carry their own rules versions and pins; the
   // detectors above do not read it, so it is not part of this rule set.
   for (const f of [...structureFiles().filter((f) => !f.endsWith('params.ts') && !f.endsWith('profile.ts') && !f.endsWith('orderFlow.ts')), BAR]) {
-    h.update(relative(SRC, f));
+    h.update(srcPath(f));
     h.update(stripComments(readFileSync(f, 'utf8')).replace(/\s+/g, ' ').trim());
   }
   return h.digest('hex');
@@ -110,11 +113,11 @@ test('the rules are pinned to STRUCTURE_RULES_VERSION: a changed definition must
  * this repository fails in everywhere else.
  */
 const ALLOWED_FILES = new Set([
-  ...structureFiles().map((f) => relative(SRC, f)),
-  join('market', 'bar.ts'),
-  join('market', 'civil.ts'),
-  join('market', 'session.ts'),
-  join('flow-engine', 'calendar.ts'),
+  ...structureFiles().map((f) => srcPath(f)),
+  'market/bar.ts',
+  'market/civil.ts',
+  'market/session.ts',
+  'flow-engine/calendar.ts',
 ]);
 const ALLOWED_BUILTINS = new Set(['node:crypto']);
 
@@ -129,7 +132,7 @@ test('the engine reaches only itself, the calendar and civil time — transitive
     const file = queue.pop() as string;
     if (seen.has(file)) continue;
     seen.add(file);
-    const rel = relative(SRC, file);
+    const rel = srcPath(file);
     if (!ALLOWED_FILES.has(rel)) { offenders.push(`${rel} is reached but not allowed`); continue; }
     for (const spec of specifiers(stripComments(readFileSync(file, 'utf8')))) {
       if (!spec.startsWith('.')) {
@@ -158,7 +161,7 @@ test('nothing in the engine reads the clock, randomness, the environment or a ti
   const offenders: string[] = [];
   for (const f of [...structureFiles(), BAR]) {
     const code = stripComments(readFileSync(f, 'utf8'));
-    for (const [re, what] of banned) if (re.test(code)) offenders.push(`${relative(SRC, f)}: ${what}`);
+    for (const [re, what] of banned) if (re.test(code)) offenders.push(`${srcPath(f)}: ${what}`);
   }
   assert.deepEqual(offenders, []);
   // The scan must still catch the forms it exists for.
@@ -177,16 +180,16 @@ test('nothing outside the engine calls it but the setup engine and the import-on
     return out;
   };
   const callers = walk(SRC)
-    .filter((f) => !f.startsWith(STRUCTURE + '/'))
+    .filter((f) => !f.startsWith(STRUCTURE + sep))
     // The setup engine (src/setups/) is the one deliberate consumer, added with
     // its own purity test; it has no bar source either, so it serves nothing.
-    .filter((f) => !f.startsWith(join(SRC, 'setups') + '/'))
+    .filter((f) => !f.startsWith(join(SRC, 'setups') + sep))
     // The read-only structure replay over user-imported bars (/structure). It
     // has no live source either: it analyses a file the caller uploads.
     .filter((f) => f !== join(SRC, 'research', 'structureReplay.ts'))
     .filter((f) => specifiers(stripComments(readFileSync(f, 'utf8')))
       .some((s) => s.startsWith('.') && resolve(dirname(f), s).startsWith(STRUCTURE)))
-    .map((f) => relative(SRC, f));
+    .map((f) => srcPath(f));
   assert.deepEqual(callers, [],
     'the structure engine has no live bar source; only src/setups/ may call it. When Phase A adds one, ' +
     'wire it deliberately and change this test in the same commit.');
