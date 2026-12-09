@@ -34,6 +34,38 @@ create trigger trg_journal_entries_updated_at
   before update on public.journal_entries
   for each row execute function public.handle_updated_at();
 
+-- The parts of an entry the journal freezes when it is saved. The ticket is the
+-- plan, and frozen so it cannot be edited after the fact to agree with the
+-- outcome; id, schema, savedAt and the PAPER tag say what the entry is and
+-- which statistics count it. RLS limits an edit to the user's own row; this
+-- limits what the edit may change. The fill, exits, fees, stop, status, tags
+-- and review stay editable, as they are in the browser journal.
+create or replace function public.enforce_journal_entry_frozen()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.user_id is distinct from old.user_id
+     or new.id is distinct from old.id
+     or new.created_at is distinct from old.created_at then
+    raise exception 'journal_entries: an entry''s owner, id and creation time are frozen';
+  end if;
+  if (new.entry -> 'ticket') is distinct from (old.entry -> 'ticket')
+     or (new.entry -> 'schema') is distinct from (old.entry -> 'schema')
+     or (new.entry -> 'savedAt') is distinct from (old.entry -> 'savedAt')
+     or (new.entry -> 'account') is distinct from (old.entry -> 'account') then
+    raise exception 'journal_entries: an entry''s ticket, schema, savedAt and account are frozen when it is saved';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_journal_entries_frozen on public.journal_entries;
+create trigger trg_journal_entries_frozen
+  before update on public.journal_entries
+  for each row execute function public.enforce_journal_entry_frozen();
+
 alter table public.journal_entries enable row level security;
 alter table public.journal_entries force row level security;
 

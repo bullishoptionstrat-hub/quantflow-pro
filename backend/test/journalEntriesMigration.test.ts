@@ -43,3 +43,23 @@ test('the browser addresses exactly this table', () => {
   assert.match(src, /export const JOURNAL_TABLE = 'journal_entries'/);
   assert.match(SQL, /create table if not exists public\.journal_entries \(/);
 });
+
+test('an update cannot change what the journal freezes, and the guard pins its search_path', () => {
+  const fn = SQL.match(/create or replace function public\.enforce_journal_entry_frozen\(\)([\s\S]*?)\$\$;/);
+  assert.ok(fn, 'the frozen-fields function exists');
+  const body = fn[1]!;
+  assert.match(body, /set search_path = ''/);
+  assert.doesNotMatch(body, /security definer/);
+  for (const col of ['user_id', 'id', 'created_at']) {
+    assert.match(body, new RegExp(`new\\.${col} is distinct from old\\.${col}`), `${col} is frozen`);
+  }
+  const frozen = [...body.matchAll(/\(new\.entry -> '(\w+)'\) is distinct from \(old\.entry -> '\1'\)/g)].map((m) => m[1]);
+  // The browser refuses the same four before it sends anything (journalRemote.ts FROZEN_FIELDS).
+  const src = readFileSync(join(__dirname, '..', '..', 'frontend', 'lib', 'journalRemote.ts'), 'utf8');
+  const client = src.match(/export const FROZEN_FIELDS = \[([^\]]*)\]/);
+  assert.ok(client);
+  const clientFields = [...client[1]!.matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  assert.deepEqual(frozen.sort(), clientFields.sort());
+  assert.deepEqual(frozen.sort(), ['account', 'savedAt', 'schema', 'ticket']);
+  assert.match(SQL, /drop trigger if exists trg_journal_entries_frozen on public\.journal_entries;\s*create trigger trg_journal_entries_frozen\s+before update on public\.journal_entries\s+for each row execute function public\.enforce_journal_entry_frozen\(\);/);
+});

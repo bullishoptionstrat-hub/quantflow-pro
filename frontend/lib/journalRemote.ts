@@ -72,14 +72,22 @@ export function rowsToLoaded(rows: readonly JournalRow[]): RemoteLoaded {
   return { entries, rejectedIds }
 }
 
+/**
+ * The parts of an entry frozen when it is saved. The migration's
+ * `enforce_journal_entry_frozen` trigger refuses the same four, so an edit the
+ * page would refuse here is also refused by the database.
+ */
+export const FROZEN_FIELDS = ['ticket', 'schema', 'savedAt', 'account'] as const
+
 export type Plan =
   | { ok: true; inserts: JournalEntry[]; updates: JournalEntry[] }
   | { ok: false; reason: string }
 
 /**
  * What a change from `prev` to `next` writes. New ids are inserts, changed
- * ones are updates, unchanged ones are nothing. A removed entry, or a new one
- * taking a reserved (unreadable) id, refuses the whole change.
+ * ones are updates, unchanged ones are nothing. A removed entry, a new one
+ * taking a reserved (unreadable) id, or an edit to a frozen field refuses the
+ * whole change.
  */
 export function planChange(prev: readonly JournalEntry[], next: readonly JournalEntry[], reserved: readonly string[]): Plan {
   const before = new Map(prev.map((e) => [e.id, e]))
@@ -88,6 +96,11 @@ export function planChange(prev: readonly JournalEntry[], next: readonly Journal
   if (removed.length > 0) return { ok: false, reason: `The journal never deletes an entry (${removed.length} would be removed). Nothing was changed.` }
   const taken = next.filter((e) => !before.has(e.id) && reserved.includes(e.id)).map((e) => e.id)
   if (taken.length > 0) return { ok: false, reason: `An entry the account holds but cannot read already uses the id ${taken.join(', ')}. Nothing was changed.` }
+  const thawed = next.filter((e) => {
+    const old = before.get(e.id)
+    return old !== undefined && FROZEN_FIELDS.some((f) => JSON.stringify(old[f]) !== JSON.stringify(e[f]))
+  }).map((e) => e.id)
+  if (thawed.length > 0) return { ok: false, reason: `An entry's ticket, schema, saved time and account are frozen when it is saved (${thawed.join(', ')}). Nothing was changed.` }
   const inserts: JournalEntry[] = []
   const updates: JournalEntry[] = []
   for (const e of next) {

@@ -59,3 +59,14 @@ test('an entry whose id disagrees with its row is refused', async () => {
   const r = await u1.from('journal_entries').insert({ user_id: U1, id: 'a', entry: { id: 'b' } });
   assert.ok(r.error);
 });
+
+test('an edit keeps the frozen ticket, schema, savedAt and account; the rest stays editable', async () => {
+  const base = { schema: 'quantflow.journal/v1', savedAt: 't0', ticket: { stop: 1 }, status: 'PLANNED' };
+  await u1.from('journal_entries').insert(row(U1, 'a', base));
+  assert.equal((await u1.from('journal_entries').update({ entry: { id: 'a', ...base, status: 'CLOSED' } }).eq('id', 'a')).error, null);
+  for (const change of [{ ticket: { stop: 2 } }, { savedAt: 't1' }, { schema: 'x' }, { account: 'PAPER' }]) {
+    const r = await u1.from('journal_entries').update({ entry: { id: 'a', ...base, status: 'CLOSED', ...change } }).eq('id', 'a');
+    assert.ok(r.error, `refused: ${JSON.stringify(change)}`);
+  }
+  assert.equal(stack.psql("select entry->>'status' || ':' || (entry->'ticket'->>'stop') from public.journal_entries where id = 'a'").trim(), 'CLOSED:1');
+});

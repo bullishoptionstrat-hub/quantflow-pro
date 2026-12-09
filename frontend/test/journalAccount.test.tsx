@@ -14,7 +14,7 @@ import { renderHook, act, waitFor } from '@testing-library/react'
 import { createEntry, type JournalEntry } from '@/lib/journal'
 import { evaluateTicket, minutesOf, ticketRecord, visibleGates, type TicketInput } from '@/lib/tradeTicket'
 import { STORAGE_KEY, serializeJournal, revertIds } from '@/lib/journalStore'
-import { browserOnly, planChange, rowsToLoaded } from '@/lib/journalRemote'
+import { FROZEN_FIELDS, browserOnly, planChange, rowsToLoaded } from '@/lib/journalRemote'
 
 const DB = vi.hoisted(() => ({
   rows: new Map<string, { id: string; entry: unknown }>(),
@@ -105,6 +105,24 @@ describe('the pure rules', () => {
     expect(p.ok && p.updates.map((e) => e.id)).toEqual(['b'])
     expect(planChange([a, b], [a], []).ok).toBe(false)
     expect(planChange([a], [a, entry('r')], ['r']).ok).toBe(false)
+  })
+
+  test('an edit to any frozen field refuses the whole change; editing the rest does not', () => {
+    const a = entry('a'), b = entry('b')
+    const edits: Record<(typeof FROZEN_FIELDS)[number], JournalEntry> = {
+      ticket: { ...a, ticket: { ...a.ticket, setupId: 'OTHER' } },
+      schema: { ...a, schema: 'quantflow.journal/v0' as any },
+      savedAt: { ...a, savedAt: '2026-01-01T00:00:00.000Z' },
+      account: { ...a, account: 'PAPER' },
+    }
+    for (const f of FROZEN_FIELDS) {
+      const p = planChange([a, b], [edits[f], b], [])
+      expect(p.ok, f).toBe(false)
+      if (!p.ok) expect(p.reason).toMatch(/frozen/)
+    }
+    const fine = planChange([a], [{ ...a, status: 'TAKEN', fees: 4, reviewed: true }], [])
+    expect(fine.ok && fine.updates.map((e) => e.id)).toEqual(['a'])
+    expect(FROZEN_FIELDS).toEqual(['ticket', 'schema', 'savedAt', 'account'])
   })
 
   test('the browser-only set excludes what the account holds, readable or not', () => {
