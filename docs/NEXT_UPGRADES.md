@@ -205,3 +205,37 @@ same-bar-both-levels classification are untouched (decisions pending).
    `join(',')` with no guard at all; it now goes through `lib/flowCsv.ts`.
 
 Not done: (c) the n<30 indicator consistency check across pages.
+
+## Chosen 2026-12-08 (after #170)
+
+Phase 6's analytics (equity curve with drawdown, the process-vs-outcome matrix,
+breakdowns by playbook and killzone) are built; what was missing is a path for
+paper fills to reach the journal. `lib/paperJournal.ts` (`paperEntry`) had no
+caller outside its tests, because nothing outside tests ran the backtester.
+Split in two, as the ledger was (#168/#170):
+
+1. **PR A (this one): `POST /api/setups/backtest`**, exploratory only, on the
+   replay's tier, cap and rate bucket, with a recorded fixture of every trade
+   state the page must render.
+2. **PR B (next): a backtest panel on `/setups`** with every input empty (risk
+   limits, fill rule, walk-forward, costs), and trade → journal import as
+   `PAPER` through `paperEntry`. Import must be idempotent per idea (not per
+   report: the same idea from a LEVEL_TOUCH and a NEXT_BAR run is one paper
+   trade, or the paper sample counts it twice toward its floor), and a test
+   must hold that PAPER rows leave LIVE `journalStats`, `priorAttempts` and
+   `stopOutsOn` unchanged.
+
+   Done in PR B (`components/setups/BacktestPanel.tsx`, `lib/backtestImport.ts`):
+   - A repeat import skips and counts; it never replaces. That is `mergeImport`'s
+     rule, and replacing would delete a review the trader wrote.
+   - AMBIGUOUS_SAME_BAR is refused by name (no exit to journal), as is a symbol
+     with no contract-spec preset. OPEN is TAKEN with no exit.
+   - The ticket answers no gate. It carries the run's cost and slippage so R is
+     measured as the engine measured it, and a `BACKTEST` origin with the config
+     hash, fill rule and engine version.
+   - `TOOK_BLOCKED_TICKET` and `OVERSIZED` no longer apply to PAPER: nobody took
+     the fill and its units were chosen at import, so every paper trade would
+     otherwise be a permanent VIOLATION in the process matrix. LIVE keeps both.
+
+Not picked: anything on the standing skip list (paid data, production
+migrations, secrets, playbook definitions, a real sensitivity grid).

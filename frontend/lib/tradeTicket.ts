@@ -689,13 +689,24 @@ export type TicketRecord = ReturnType<typeof ticketRecord>
  * Where a ticket's prefilled numbers came from. Null for a ticket typed by
  * hand. It annotates the record; it is never an input to a gate.
  */
-export interface TicketOrigin {
-  kind: 'REPLAY_IDEA'
-  ideaId: string
-  setup: string
-  setupMethodVersion: string
-  actionableAt: number
-}
+export type TicketOrigin =
+  | {
+    kind: 'REPLAY_IDEA'
+    ideaId: string
+    setup: string
+    setupMethodVersion: string
+    actionableAt: number
+  }
+  | {
+    /** A paper fill from the event-driven backtester (`lib/backtestImport.ts`). */
+    kind: 'BACKTEST'
+    ideaId: string
+    setupMethodVersion: string
+    actionableAt: number
+    configHash: string
+    fillRule: string
+    engineVersion: string
+  }
 
 export function ticketRecord(input: TicketInput, result: TicketResult, createdAt: string, specStatus: string, origin: TicketOrigin | null = null) {
   const s = result.sizing

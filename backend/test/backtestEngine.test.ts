@@ -226,13 +226,17 @@ test('the holdout is untouched until the plan is frozen, then read once', () => 
   assert.match(JSON.stringify(again), /already read/);
 });
 
-test('nothing outside backtest/ imports the engine: it is not wired to any route or live source', () => {
+test('only the upload route imports the engine, and it reaches neither a live source nor the holdout', () => {
   const src = join(__dirname, '..', 'src');
+  const route = join(src, 'routes', 'setups.ts');
   const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
   for (const f of walk(src)) {
-    if (f.includes(`${join('src', 'backtest')}`)) continue;
+    if (f.includes(`${join('src', 'backtest')}`) || f === route) continue;
     assert.doesNotMatch(readFileSync(f, 'utf8'), /backtest\/engine/, `${f} imports the backtest engine`);
   }
+  const text = readFileSync(route, 'utf8');
+  assert.match(text, /import \{ runBacktest \} from '\.\.\/backtest\/engine'/);
+  assert.doesNotMatch(text, /runHoldoutBacktest|readHoldoutOnce|holdoutLock|connectors|getStore/);
 });
 
 test('maxOpenPositions=1 never holds two positions at once, and the limit binds on this fixture', () => {

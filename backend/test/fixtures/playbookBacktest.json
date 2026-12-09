@@ -1,0 +1,3168 @@
+{
+  "ambiguous": {
+    "report": {
+      "audit": [
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+          "request": {
+            "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893"
+          },
+          "seq": 0,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 1,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+          "price": 592.54,
+          "qty": 1,
+          "seq": 2,
+          "type": "FILL"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 3,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:stop",
+          "request": {
+            "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:stop",
+            "kind": "STOP",
+            "price": 591.54,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893"
+          },
+          "seq": 4,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:stop",
+          "from": "NEW",
+          "reason": null,
+          "seq": 5,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:target",
+          "request": {
+            "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:target",
+            "kind": "LIMIT",
+            "price": 595.8,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893"
+          },
+          "seq": 6,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:target",
+          "from": "NEW",
+          "reason": null,
+          "seq": 7,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767629040000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:stop",
+          "from": "ACCEPTED",
+          "reason": "AMBIGUOUS_SAME_BAR",
+          "seq": 8,
+          "to": "CANCELLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767629040000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:target",
+          "from": "ACCEPTED",
+          "reason": "AMBIGUOUS_SAME_BAR",
+          "seq": 9,
+          "to": "CANCELLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767716640000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:entry",
+          "request": {
+            "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80"
+          },
+          "seq": 10,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767716640000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 11,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767716640000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:entry",
+          "price": 591.82,
+          "qty": 1,
+          "seq": 12,
+          "type": "FILL"
+        },
+        {
+          "at": 1767716640000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:entry",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 13,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767716640000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:stop",
+          "request": {
+            "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:stop",
+            "kind": "STOP",
+            "price": 590.51,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80"
+          },
+          "seq": 14,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767716640000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:stop",
+          "from": "NEW",
+          "reason": null,
+          "seq": 15,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767716640000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:target",
+          "request": {
+            "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:target",
+            "kind": "LIMIT",
+            "price": 596.11,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80"
+          },
+          "seq": 16,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767716640000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:target",
+          "from": "NEW",
+          "reason": null,
+          "seq": 17,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767716760000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:stop",
+          "price": 590.51,
+          "qty": 1,
+          "seq": 18,
+          "type": "FILL"
+        },
+        {
+          "at": 1767716760000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:stop",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 19,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767716760000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:target",
+          "from": "ACCEPTED",
+          "reason": "OCO: stop filled",
+          "seq": 20,
+          "to": "CANCELLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:entry",
+          "request": {
+            "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9"
+          },
+          "seq": 21,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 22,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:entry",
+          "price": 611.12,
+          "qty": 1,
+          "seq": 23,
+          "type": "FILL"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:entry",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 24,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:stop",
+          "request": {
+            "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:stop",
+            "kind": "STOP",
+            "price": 610.06,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9"
+          },
+          "seq": 25,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:stop",
+          "from": "NEW",
+          "reason": null,
+          "seq": 26,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:target",
+          "request": {
+            "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:target",
+            "kind": "LIMIT",
+            "price": 614.58,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9"
+          },
+          "seq": 27,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:target",
+          "from": "NEW",
+          "reason": null,
+          "seq": 28,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:entry",
+          "request": {
+            "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c"
+          },
+          "seq": 29,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 30,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:entry",
+          "price": 611.12,
+          "qty": 1,
+          "seq": 31,
+          "type": "FILL"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:entry",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 32,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:stop",
+          "request": {
+            "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:stop",
+            "kind": "STOP",
+            "price": 610.06,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c"
+          },
+          "seq": 33,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:stop",
+          "from": "NEW",
+          "reason": null,
+          "seq": 34,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:target",
+          "request": {
+            "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:target",
+            "kind": "LIMIT",
+            "price": 614.58,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c"
+          },
+          "seq": 35,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:target",
+          "from": "NEW",
+          "reason": null,
+          "seq": 36,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801720000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:stop",
+          "price": 610.06,
+          "qty": 1,
+          "seq": 37,
+          "type": "FILL"
+        },
+        {
+          "at": 1767801720000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:stop",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 38,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801720000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:target",
+          "from": "ACCEPTED",
+          "reason": "OCO: stop filled",
+          "seq": 39,
+          "to": "CANCELLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801720000,
+          "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:stop",
+          "price": 610.06,
+          "qty": 1,
+          "seq": 40,
+          "type": "FILL"
+        },
+        {
+          "at": 1767801720000,
+          "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:stop",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 41,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801720000,
+          "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:target",
+          "from": "ACCEPTED",
+          "reason": "OCO: stop filled",
+          "seq": 42,
+          "to": "CANCELLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767898620000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:entry",
+          "request": {
+            "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687"
+          },
+          "seq": 43,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767898620000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 44,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767898620000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:entry",
+          "price": 619.23,
+          "qty": 1,
+          "seq": 45,
+          "type": "FILL"
+        },
+        {
+          "at": 1767898620000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:entry",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 46,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767898620000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:stop",
+          "request": {
+            "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:stop",
+            "kind": "STOP",
+            "price": 618.17,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687"
+          },
+          "seq": 47,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767898620000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:stop",
+          "from": "NEW",
+          "reason": null,
+          "seq": 48,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767898620000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:target",
+          "request": {
+            "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:target",
+            "kind": "LIMIT",
+            "price": 622.73,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687"
+          },
+          "seq": 49,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767898620000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:target",
+          "from": "NEW",
+          "reason": null,
+          "seq": 50,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767898740000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:stop",
+          "price": 618.17,
+          "qty": 1,
+          "seq": 51,
+          "type": "FILL"
+        },
+        {
+          "at": 1767898740000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:stop",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 52,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767898740000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:target",
+          "from": "ACCEPTED",
+          "reason": "OCO: stop filled",
+          "seq": 53,
+          "to": "CANCELLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:entry",
+          "request": {
+            "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729"
+          },
+          "seq": 54,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 55,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:entry",
+          "price": 605.82,
+          "qty": 1,
+          "seq": 56,
+          "type": "FILL"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:entry",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 57,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:stop",
+          "request": {
+            "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:stop",
+            "kind": "STOP",
+            "price": 604.5,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729"
+          },
+          "seq": 58,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:stop",
+          "from": "NEW",
+          "reason": null,
+          "seq": 59,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:target",
+          "request": {
+            "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:target",
+            "kind": "LIMIT",
+            "price": 610.19,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729"
+          },
+          "seq": 60,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:target",
+          "from": "NEW",
+          "reason": null,
+          "seq": 61,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:entry",
+          "request": {
+            "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9"
+          },
+          "seq": 62,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 63,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:entry",
+          "price": 605.82,
+          "qty": 1,
+          "seq": 64,
+          "type": "FILL"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:entry",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 65,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:stop",
+          "request": {
+            "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:stop",
+            "kind": "STOP",
+            "price": 604.5,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9"
+          },
+          "seq": 66,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:stop",
+          "from": "NEW",
+          "reason": null,
+          "seq": 67,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:target",
+          "request": {
+            "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:target",
+            "kind": "LIMIT",
+            "price": 610.19,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9"
+          },
+          "seq": 68,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:target",
+          "from": "NEW",
+          "reason": null,
+          "seq": 69,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:entry",
+          "request": {
+            "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f"
+          },
+          "seq": 70,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 71,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:entry",
+          "price": 605.82,
+          "qty": 1,
+          "seq": 72,
+          "type": "FILL"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:entry",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 73,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:stop",
+          "request": {
+            "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:stop",
+            "kind": "STOP",
+            "price": 604.5,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f"
+          },
+          "seq": 74,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:stop",
+          "from": "NEW",
+          "reason": null,
+          "seq": 75,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:target",
+          "request": {
+            "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:target",
+            "kind": "LIMIT",
+            "price": 610.19,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f"
+          },
+          "seq": 76,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:target",
+          "from": "NEW",
+          "reason": null,
+          "seq": 77,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981720000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:stop",
+          "price": 604.5,
+          "qty": 1,
+          "seq": 78,
+          "type": "FILL"
+        },
+        {
+          "at": 1767981720000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:stop",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 79,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981720000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:target",
+          "from": "ACCEPTED",
+          "reason": "OCO: stop filled",
+          "seq": 80,
+          "to": "CANCELLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981720000,
+          "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:stop",
+          "price": 604.5,
+          "qty": 1,
+          "seq": 81,
+          "type": "FILL"
+        },
+        {
+          "at": 1767981720000,
+          "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:stop",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 82,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981720000,
+          "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:target",
+          "from": "ACCEPTED",
+          "reason": "OCO: stop filled",
+          "seq": 83,
+          "to": "CANCELLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981720000,
+          "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:stop",
+          "price": 604.5,
+          "qty": 1,
+          "seq": 84,
+          "type": "FILL"
+        },
+        {
+          "at": 1767981720000,
+          "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:stop",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 85,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981720000,
+          "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:target",
+          "from": "ACCEPTED",
+          "reason": "OCO: stop filled",
+          "seq": 86,
+          "to": "CANCELLED",
+          "type": "TRANSITION"
+        }
+      ],
+      "configHash": "1a365247cf6c07a901e776258a390ce74678db41ec4e72ce3f071cbf02bfcbc8",
+      "costs": {
+        "basis": null,
+        "note": "R is net of the round-trip cost; costR is that cost as a share of the risk the reward gate used.",
+        "roundTripPerUnit": 0.02,
+        "totalCostRDecided": 0.11536926894349767
+      },
+      "datasets": [
+        {
+          "contentId": "4200710deabccd15d5d5fcd58b13be16a060829eb3127e1bb92eabe0386e06cb",
+          "coverage": {
+            "bars": 1950,
+            "firstTOpen": 1767623400000,
+            "lastClosedAt": 1767992400000
+          },
+          "gaps": [
+            {
+              "afterTOpen": 1767646740000,
+              "beforeTOpen": 1767709800000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767733140000,
+              "beforeTOpen": 1767796200000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767819540000,
+              "beforeTOpen": 1767882600000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767905940000,
+              "beforeTOpen": 1767969000000,
+              "missingMinutes": 1050
+            }
+          ],
+          "provenance": "USER_IMPORT",
+          "rejected": [],
+          "symbol": "SPY"
+        },
+        {
+          "contentId": "584f3184261a111632a102ca1f58c4ed39ba24f85bd7280c334665597472cc85",
+          "coverage": {
+            "bars": 1950,
+            "firstTOpen": 1767623400000,
+            "lastClosedAt": 1767992400000
+          },
+          "gaps": [
+            {
+              "afterTOpen": 1767646740000,
+              "beforeTOpen": 1767709800000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767733140000,
+              "beforeTOpen": 1767796200000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767819540000,
+              "beforeTOpen": 1767882600000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767905940000,
+              "beforeTOpen": 1767969000000,
+              "missingMinutes": 1050
+            }
+          ],
+          "provenance": "USER_IMPORT",
+          "rejected": [],
+          "symbol": "QQQ"
+        }
+      ],
+      "fill": {
+        "rule": "LEVEL_TOUCH"
+      },
+      "fillRule": "LEVEL_TOUCH",
+      "kind": "BACKTEST",
+      "mode": "EXPLORATORY",
+      "omsVersion": "paper-oms/2",
+      "overfitting": {
+        "dsr": null,
+        "pbo": {
+          "reason": "PBO compares several configurations; one backtest is one configuration. Run it over a pre-registered grid.",
+          "status": "NOT_APPLICABLE"
+        },
+        "psr": null,
+        "suppressed": "INSUFFICIENT_SAMPLE: 7 decided trades, 30 required"
+      },
+      "paramsInForce": {
+        "displacementWindowBars": 5,
+        "expiryBars": 30,
+        "minNetR": 2,
+        "minRangeFraction": 0.002,
+        "smtMaxAgeMinutes": 30
+      },
+      "refusedEntries": [],
+      "risk": {
+        "dailyLossLimitR": 1000,
+        "maxOpenPositions": 50,
+        "maxTradesPerDay": 50
+      },
+      "scope": "One unit per ACTIONABLE idea the risk gates admitted, filled by LEVEL_TOUCH: entry at the trigger close, exit at the level touched first. A bar touching both levels is AMBIGUOUS and carries no R. Slippage past the stop is not modelled. Untuned, versioned definitions; not evidence of an edge.",
+      "setupMethodVersion": "setup-rules/1:e7e97035152cb647",
+      "structureMethodVersion": "structure-rules/1:38dc0545263ffbd9",
+      "summary": {
+        "byState": {
+          "AMBIGUOUS_SAME_BAR": 1,
+          "NOT_ENTERED": 0,
+          "OPEN": 0,
+          "STOP_FIRST": 7,
+          "TARGET_FIRST": 0
+        },
+        "decided": 7,
+        "hitRate": null,
+        "meanR": null,
+        "minSample": 30,
+        "netR": null,
+        "suppressed": "INSUFFICIENT_SAMPLE: 7 decided trades, 30 required",
+        "wilson95": null
+      },
+      "trades": [
+        {
+          "barsRead": 1,
+          "costR": 0.0196078431372549,
+          "decidedAt": 1767629040000,
+          "entry": 592.54,
+          "entryAt": 1767628980000,
+          "entryFill": {
+            "at": 1767628980000,
+            "gapped": false,
+            "price": 592.54,
+            "seenAt": 1767628980000
+          },
+          "exitFill": null,
+          "gapMinutes": 0,
+          "ideaId": "137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893",
+          "netR": 3.176470588235285,
+          "r": null,
+          "side": "LONG",
+          "state": "AMBIGUOUS_SAME_BAR",
+          "stop": 591.54,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 595.8
+          }
+        },
+        {
+          "barsRead": 2,
+          "costR": 0.015037593984961737,
+          "decidedAt": 1767716760000,
+          "entry": 591.82,
+          "entryAt": 1767716640000,
+          "entryFill": {
+            "at": 1767716640000,
+            "gapped": false,
+            "price": 591.82,
+            "seenAt": 1767716640000
+          },
+          "exitFill": {
+            "at": 1767716760000,
+            "gapped": false,
+            "price": 590.51,
+            "seenAt": 1767716760000
+          },
+          "gapMinutes": 0,
+          "ideaId": "673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80",
+          "netR": 3.210526315789304,
+          "r": -1,
+          "side": "LONG",
+          "state": "STOP_FIRST",
+          "stop": 590.51,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 596.11
+          }
+        },
+        {
+          "barsRead": 2,
+          "costR": 0.018518518518517504,
+          "decidedAt": 1767801720000,
+          "entry": 611.12,
+          "entryAt": 1767801600000,
+          "entryFill": {
+            "at": 1767801600000,
+            "gapped": false,
+            "price": 611.12,
+            "seenAt": 1767801600000
+          },
+          "exitFill": {
+            "at": 1767801720000,
+            "gapped": false,
+            "price": 610.06,
+            "seenAt": 1767801720000
+          },
+          "gapMinutes": 0,
+          "ideaId": "2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9",
+          "netR": 3.1851851851850443,
+          "r": -1,
+          "side": "LONG",
+          "state": "STOP_FIRST",
+          "stop": 610.06,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 614.58
+          }
+        },
+        {
+          "barsRead": 2,
+          "costR": 0.018518518518517504,
+          "decidedAt": 1767801720000,
+          "entry": 611.12,
+          "entryAt": 1767801600000,
+          "entryFill": {
+            "at": 1767801600000,
+            "gapped": false,
+            "price": 611.12,
+            "seenAt": 1767801600000
+          },
+          "exitFill": {
+            "at": 1767801720000,
+            "gapped": false,
+            "price": 610.06,
+            "seenAt": 1767801720000
+          },
+          "gapMinutes": 0,
+          "ideaId": "8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c",
+          "netR": 3.1851851851850443,
+          "r": -1,
+          "side": "LONG",
+          "state": "STOP_FIRST",
+          "stop": 610.06,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 614.58
+          }
+        },
+        {
+          "barsRead": 2,
+          "costR": 0.018518518518517504,
+          "decidedAt": 1767898740000,
+          "entry": 619.23,
+          "entryAt": 1767898620000,
+          "entryFill": {
+            "at": 1767898620000,
+            "gapped": false,
+            "price": 619.23,
+            "seenAt": 1767898620000
+          },
+          "exitFill": {
+            "at": 1767898740000,
+            "gapped": false,
+            "price": 618.17,
+            "seenAt": 1767898740000
+          },
+          "gapMinutes": 0,
+          "ideaId": "eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687",
+          "netR": 3.2222222222220456,
+          "r": -1,
+          "side": "LONG",
+          "state": "STOP_FIRST",
+          "stop": 618.17,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 622.73
+          }
+        },
+        {
+          "barsRead": 4,
+          "costR": 0.014925373134327801,
+          "decidedAt": 1767981720000,
+          "entry": 605.82,
+          "entryAt": 1767981480000,
+          "entryFill": {
+            "at": 1767981480000,
+            "gapped": false,
+            "price": 605.82,
+            "seenAt": 1767981480000
+          },
+          "exitFill": {
+            "at": 1767981720000,
+            "gapped": false,
+            "price": 604.5,
+            "seenAt": 1767981720000
+          },
+          "gapMinutes": 0,
+          "ideaId": "6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729",
+          "netR": 3.2462686567163006,
+          "r": -1,
+          "side": "LONG",
+          "state": "STOP_FIRST",
+          "stop": 604.5,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 610.19
+          }
+        },
+        {
+          "barsRead": 4,
+          "costR": 0.014925373134327801,
+          "decidedAt": 1767981720000,
+          "entry": 605.82,
+          "entryAt": 1767981480000,
+          "entryFill": {
+            "at": 1767981480000,
+            "gapped": false,
+            "price": 605.82,
+            "seenAt": 1767981480000
+          },
+          "exitFill": {
+            "at": 1767981720000,
+            "gapped": false,
+            "price": 604.5,
+            "seenAt": 1767981720000
+          },
+          "gapMinutes": 0,
+          "ideaId": "79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9",
+          "netR": 3.2462686567163006,
+          "r": -1,
+          "side": "LONG",
+          "state": "STOP_FIRST",
+          "stop": 604.5,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 610.19
+          }
+        },
+        {
+          "barsRead": 4,
+          "costR": 0.014925373134327801,
+          "decidedAt": 1767981720000,
+          "entry": 605.82,
+          "entryAt": 1767981480000,
+          "entryFill": {
+            "at": 1767981480000,
+            "gapped": false,
+            "price": 605.82,
+            "seenAt": 1767981480000
+          },
+          "exitFill": {
+            "at": 1767981720000,
+            "gapped": false,
+            "price": 604.5,
+            "seenAt": 1767981720000
+          },
+          "gapMinutes": 0,
+          "ideaId": "f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f",
+          "netR": 3.2462686567163006,
+          "r": -1,
+          "side": "LONG",
+          "state": "STOP_FIRST",
+          "stop": 604.5,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 610.19
+          }
+        }
+      ],
+      "version": "backtest-engine/3",
+      "walkForward": {
+        "folds": [
+          {
+            "decidedAfterTestEnd": 0,
+            "fold": {
+              "index": 0,
+              "testEndMs": 1767830400000,
+              "testStartMs": 1767744000000,
+              "trainEndMs": 1767744000000,
+              "trainStartMs": 1767571200000
+            },
+            "test": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 2,
+                "TARGET_FIRST": 0
+              },
+              "decided": 2,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 2 decided trades, 30 required",
+              "wilson95": null
+            },
+            "train": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 1,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 1,
+                "TARGET_FIRST": 0
+              },
+              "decided": 1,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 1 decided trades, 30 required",
+              "wilson95": null
+            }
+          },
+          {
+            "decidedAfterTestEnd": 0,
+            "fold": {
+              "index": 1,
+              "testEndMs": 1767916800000,
+              "testStartMs": 1767830400000,
+              "trainEndMs": 1767830400000,
+              "trainStartMs": 1767571200000
+            },
+            "test": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 1,
+                "TARGET_FIRST": 0
+              },
+              "decided": 1,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 1 decided trades, 30 required",
+              "wilson95": null
+            },
+            "train": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 1,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 3,
+                "TARGET_FIRST": 0
+              },
+              "decided": 3,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 3 decided trades, 30 required",
+              "wilson95": null
+            }
+          },
+          {
+            "decidedAfterTestEnd": 0,
+            "fold": {
+              "index": 2,
+              "testEndMs": 1768003200000,
+              "testStartMs": 1767916800000,
+              "trainEndMs": 1767916800000,
+              "trainStartMs": 1767571200000
+            },
+            "test": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 3,
+                "TARGET_FIRST": 0
+              },
+              "decided": 3,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 3 decided trades, 30 required",
+              "wilson95": null
+            },
+            "train": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 1,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 4,
+                "TARGET_FIRST": 0
+              },
+              "decided": 4,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 4 decided trades, 30 required",
+              "wilson95": null
+            }
+          }
+        ],
+        "note": "Trades are placed by their entry instant (the ACTIONABLE knownAt). Nothing is fitted per fold.",
+        "outsideEveryTestWindow": 2,
+        "spec": {
+          "embargoMs": 0,
+          "endMs": 1768003200000,
+          "mode": "ANCHORED",
+          "startMs": 1767571200000,
+          "testMs": 86400000,
+          "trainMs": 172800000
+        }
+      }
+    },
+    "status": "OK"
+  },
+  "full": {
+    "report": {
+      "audit": [
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+          "request": {
+            "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893"
+          },
+          "seq": 0,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 1,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767629040000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+          "price": 592.55,
+          "qty": 1,
+          "seq": 2,
+          "type": "FILL"
+        },
+        {
+          "at": 1767629040000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 3,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767629040000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:stop",
+          "request": {
+            "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:stop",
+            "kind": "STOP",
+            "price": 591.54,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893"
+          },
+          "seq": 4,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767629040000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:stop",
+          "from": "NEW",
+          "reason": null,
+          "seq": 5,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767629040000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:target",
+          "request": {
+            "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:target",
+            "kind": "LIMIT",
+            "price": 595.8,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893"
+          },
+          "seq": 6,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767629040000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:target",
+          "from": "NEW",
+          "reason": null,
+          "seq": 7,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767629460000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:target",
+          "price": 595.8,
+          "qty": 1,
+          "seq": 8,
+          "type": "FILL"
+        },
+        {
+          "at": 1767629460000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:target",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 9,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767629460000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:stop",
+          "from": "ACCEPTED",
+          "reason": "OCO: target filled",
+          "seq": 10,
+          "to": "CANCELLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767716640000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:entry",
+          "request": {
+            "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80"
+          },
+          "seq": 11,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767716640000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 12,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767716700000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:entry",
+          "price": 591.83,
+          "qty": 1,
+          "seq": 13,
+          "type": "FILL"
+        },
+        {
+          "at": 1767716700000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:entry",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 14,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767716700000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:stop",
+          "request": {
+            "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:stop",
+            "kind": "STOP",
+            "price": 590.51,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80"
+          },
+          "seq": 15,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767716700000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:stop",
+          "from": "NEW",
+          "reason": null,
+          "seq": 16,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767716700000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:target",
+          "request": {
+            "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:target",
+            "kind": "LIMIT",
+            "price": 596.11,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80"
+          },
+          "seq": 17,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767716700000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:target",
+          "from": "NEW",
+          "reason": null,
+          "seq": 18,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767716760000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:stop",
+          "price": 590.5,
+          "qty": 1,
+          "seq": 19,
+          "type": "FILL"
+        },
+        {
+          "at": 1767716760000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:stop",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 20,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767716760000,
+          "clientId": "SPY:673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80:target",
+          "from": "ACCEPTED",
+          "reason": "OCO: stop filled",
+          "seq": 21,
+          "to": "CANCELLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:entry",
+          "request": {
+            "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9"
+          },
+          "seq": 22,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 23,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:entry",
+          "request": {
+            "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c"
+          },
+          "seq": 24,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767801600000,
+          "clientId": "SPY:8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c:entry",
+          "from": "NEW",
+          "reason": "MAX_OPEN_POSITIONS: 1 open, limit 1",
+          "seq": 25,
+          "to": "REJECTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801660000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:entry",
+          "price": 611.13,
+          "qty": 1,
+          "seq": 26,
+          "type": "FILL"
+        },
+        {
+          "at": 1767801660000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:entry",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 27,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801660000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:stop",
+          "request": {
+            "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:stop",
+            "kind": "STOP",
+            "price": 610.06,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9"
+          },
+          "seq": 28,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767801660000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:stop",
+          "from": "NEW",
+          "reason": null,
+          "seq": 29,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801660000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:target",
+          "request": {
+            "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:target",
+            "kind": "LIMIT",
+            "price": 614.58,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9"
+          },
+          "seq": 30,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767801660000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:target",
+          "from": "NEW",
+          "reason": null,
+          "seq": 31,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801720000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:stop",
+          "price": 610.05,
+          "qty": 1,
+          "seq": 32,
+          "type": "FILL"
+        },
+        {
+          "at": 1767801720000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:stop",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 33,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767801720000,
+          "clientId": "SPY:2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9:target",
+          "from": "ACCEPTED",
+          "reason": "OCO: stop filled",
+          "seq": 34,
+          "to": "CANCELLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767898620000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:entry",
+          "request": {
+            "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687"
+          },
+          "seq": 35,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767898620000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 36,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767898680000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:entry",
+          "price": 619.24,
+          "qty": 1,
+          "seq": 37,
+          "type": "FILL"
+        },
+        {
+          "at": 1767898680000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:entry",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 38,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767898680000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:stop",
+          "request": {
+            "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:stop",
+            "kind": "STOP",
+            "price": 618.17,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687"
+          },
+          "seq": 39,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767898680000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:stop",
+          "from": "NEW",
+          "reason": null,
+          "seq": 40,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767898680000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:target",
+          "request": {
+            "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:target",
+            "kind": "LIMIT",
+            "price": 622.73,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687"
+          },
+          "seq": 41,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767898680000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:target",
+          "from": "NEW",
+          "reason": null,
+          "seq": 42,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767898740000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:stop",
+          "price": 618.16,
+          "qty": 1,
+          "seq": 43,
+          "type": "FILL"
+        },
+        {
+          "at": 1767898740000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:stop",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 44,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767898740000,
+          "clientId": "SPY:eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687:target",
+          "from": "ACCEPTED",
+          "reason": "OCO: stop filled",
+          "seq": 45,
+          "to": "CANCELLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:entry",
+          "request": {
+            "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729"
+          },
+          "seq": 46,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 47,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:entry",
+          "request": {
+            "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9"
+          },
+          "seq": 48,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9:entry",
+          "from": "NEW",
+          "reason": "MAX_OPEN_POSITIONS: 1 open, limit 1",
+          "seq": 49,
+          "to": "REJECTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:entry",
+          "request": {
+            "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f"
+          },
+          "seq": 50,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767981480000,
+          "clientId": "SPY:f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f:entry",
+          "from": "NEW",
+          "reason": "MAX_OPEN_POSITIONS: 1 open, limit 1",
+          "seq": 51,
+          "to": "REJECTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981540000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:entry",
+          "price": 605.83,
+          "qty": 1,
+          "seq": 52,
+          "type": "FILL"
+        },
+        {
+          "at": 1767981540000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:entry",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 53,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981540000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:stop",
+          "request": {
+            "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:stop",
+            "kind": "STOP",
+            "price": 604.5,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729"
+          },
+          "seq": 54,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767981540000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:stop",
+          "from": "NEW",
+          "reason": null,
+          "seq": 55,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981540000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:target",
+          "request": {
+            "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:target",
+            "kind": "LIMIT",
+            "price": 610.19,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729"
+          },
+          "seq": 56,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767981540000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:target",
+          "from": "NEW",
+          "reason": null,
+          "seq": 57,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981720000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:stop",
+          "price": 604.49,
+          "qty": 1,
+          "seq": 58,
+          "type": "FILL"
+        },
+        {
+          "at": 1767981720000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:stop",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 59,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767981720000,
+          "clientId": "SPY:6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729:target",
+          "from": "ACCEPTED",
+          "reason": "OCO: stop filled",
+          "seq": 60,
+          "to": "CANCELLED",
+          "type": "TRANSITION"
+        }
+      ],
+      "configHash": "a4e6eae11595c093bf4b016ea3c21719a3ff5bf52c6180536738c297939b12d9",
+      "costs": {
+        "basis": null,
+        "note": "R is net of the round-trip cost; costR is that cost as a share of the risk the reward gate used.",
+        "roundTripPerUnit": 0.02,
+        "totalCostRDecided": 0.08660784729357945
+      },
+      "datasets": [
+        {
+          "contentId": "b52f52b26d10b283582955814aee77dbaf141530eb39c5aec3e1f7c5cef71400",
+          "coverage": {
+            "bars": 1950,
+            "firstTOpen": 1767623400000,
+            "lastClosedAt": 1767992400000
+          },
+          "gaps": [
+            {
+              "afterTOpen": 1767646740000,
+              "beforeTOpen": 1767709800000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767733140000,
+              "beforeTOpen": 1767796200000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767819540000,
+              "beforeTOpen": 1767882600000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767905940000,
+              "beforeTOpen": 1767969000000,
+              "missingMinutes": 1050
+            }
+          ],
+          "provenance": "USER_IMPORT",
+          "rejected": [],
+          "symbol": "SPY"
+        },
+        {
+          "contentId": "584f3184261a111632a102ca1f58c4ed39ba24f85bd7280c334665597472cc85",
+          "coverage": {
+            "bars": 1950,
+            "firstTOpen": 1767623400000,
+            "lastClosedAt": 1767992400000
+          },
+          "gaps": [
+            {
+              "afterTOpen": 1767646740000,
+              "beforeTOpen": 1767709800000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767733140000,
+              "beforeTOpen": 1767796200000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767819540000,
+              "beforeTOpen": 1767882600000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767905940000,
+              "beforeTOpen": 1767969000000,
+              "missingMinutes": 1050
+            }
+          ],
+          "provenance": "USER_IMPORT",
+          "rejected": [],
+          "symbol": "QQQ"
+        }
+      ],
+      "fill": {
+        "fillModelVersion": "fill-model/1",
+        "positionsVersion": "positions/1",
+        "rule": "NEXT_BAR",
+        "slippageTicks": 1,
+        "tickSize": 0.01
+      },
+      "fillRule": "NEXT_BAR",
+      "kind": "BACKTEST",
+      "mode": "EXPLORATORY",
+      "omsVersion": "paper-oms/2",
+      "overfitting": {
+        "dsr": null,
+        "pbo": {
+          "reason": "PBO compares several configurations; one backtest is one configuration. Run it over a pre-registered grid.",
+          "status": "NOT_APPLICABLE"
+        },
+        "psr": null,
+        "suppressed": "INSUFFICIENT_SAMPLE: 5 decided trades, 30 required"
+      },
+      "paramsInForce": {
+        "displacementWindowBars": 5,
+        "expiryBars": 30,
+        "minNetR": 2,
+        "minRangeFraction": 0.002,
+        "smtMaxAgeMinutes": 30
+      },
+      "refusedEntries": [
+        {
+          "at": 1767801600000,
+          "ideaId": "8cba04984ff8c39b505860306301d29c7357f263296ff3a14b767ed91417c72c",
+          "reasons": [
+            "MAX_OPEN_POSITIONS: 1 open, limit 1"
+          ],
+          "symbol": "SPY"
+        },
+        {
+          "at": 1767981480000,
+          "ideaId": "79af0eeeed44bb5b82a963e3c0aa289c4421680e9e566da4d1ecf225ed82bac9",
+          "reasons": [
+            "MAX_OPEN_POSITIONS: 1 open, limit 1"
+          ],
+          "symbol": "SPY"
+        },
+        {
+          "at": 1767981480000,
+          "ideaId": "f8eb79613643b38196526223e3d205a5b40a199385abaca3b2d4a0681d9a269f",
+          "reasons": [
+            "MAX_OPEN_POSITIONS: 1 open, limit 1"
+          ],
+          "symbol": "SPY"
+        }
+      ],
+      "risk": {
+        "dailyLossLimitR": 2,
+        "maxOpenPositions": 1,
+        "maxTradesPerDay": 3
+      },
+      "scope": "One unit per ACTIONABLE idea the risk gates admitted, filled by NEXT_BAR (oms/fillModel.ts): entry at the next bar's open plus slippage, stop at the worse of trigger and open, target at the better of limit and open (a touch counts as a fill, which is optimistic). A bar filling both exits is AMBIGUOUS and carries no R. R is realized net over the planned risk, so slippage and gaps show beyond -1R; slippage is charged on top of the round-trip cost. An entry no bar opened after is NOT_ENTERED. Untuned, versioned definitions; not evidence of an edge.",
+      "setupMethodVersion": "setup-rules/1:e7e97035152cb647",
+      "structureMethodVersion": "structure-rules/1:38dc0545263ffbd9",
+      "summary": {
+        "byState": {
+          "AMBIGUOUS_SAME_BAR": 0,
+          "NOT_ENTERED": 0,
+          "OPEN": 0,
+          "STOP_FIRST": 4,
+          "TARGET_FIRST": 1
+        },
+        "decided": 5,
+        "hitRate": null,
+        "meanR": null,
+        "minSample": 30,
+        "netR": null,
+        "suppressed": "INSUFFICIENT_SAMPLE: 5 decided trades, 30 required",
+        "wilson95": null
+      },
+      "trades": [
+        {
+          "barsRead": 8,
+          "costR": 0.0196078431372549,
+          "decidedAt": 1767629460000,
+          "entry": 592.54,
+          "entryAt": 1767628980000,
+          "entryFill": {
+            "at": 1767628980000,
+            "gapped": false,
+            "price": 592.55,
+            "seenAt": 1767629040000
+          },
+          "exitFill": {
+            "at": 1767629400000,
+            "gapped": false,
+            "price": 595.8,
+            "seenAt": 1767629460000
+          },
+          "gapMinutes": 0,
+          "ideaId": "137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893",
+          "netR": 3.176470588235285,
+          "r": 3.1666666666666665,
+          "side": "LONG",
+          "state": "TARGET_FIRST",
+          "stop": 591.54,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 595.8
+          }
+        },
+        {
+          "barsRead": 2,
+          "costR": 0.015037593984961737,
+          "decidedAt": 1767716760000,
+          "entry": 591.82,
+          "entryAt": 1767716640000,
+          "entryFill": {
+            "at": 1767716640000,
+            "gapped": false,
+            "price": 591.83,
+            "seenAt": 1767716700000
+          },
+          "exitFill": {
+            "at": 1767716700000,
+            "gapped": false,
+            "price": 590.5,
+            "seenAt": 1767716760000
+          },
+          "gapMinutes": 0,
+          "ideaId": "673cbe31dd6889c4f6317cc5b2e1b368d9e81f4f5dda3cc4871e75b7ae4a1d80",
+          "netR": 3.210526315789304,
+          "r": -1.015037593984948,
+          "side": "LONG",
+          "state": "STOP_FIRST",
+          "stop": 590.51,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 596.11
+          }
+        },
+        {
+          "barsRead": 2,
+          "costR": 0.018518518518517504,
+          "decidedAt": 1767801720000,
+          "entry": 611.12,
+          "entryAt": 1767801600000,
+          "entryFill": {
+            "at": 1767801600000,
+            "gapped": false,
+            "price": 611.13,
+            "seenAt": 1767801660000
+          },
+          "exitFill": {
+            "at": 1767801660000,
+            "gapped": false,
+            "price": 610.05,
+            "seenAt": 1767801720000
+          },
+          "gapMinutes": 0,
+          "ideaId": "2d4f020e919b35dc4ea921682d434791d23a653ba96b2861920d8a53e9c7b7d9",
+          "netR": 3.1851851851850443,
+          "r": -1.0185185185185006,
+          "side": "LONG",
+          "state": "STOP_FIRST",
+          "stop": 610.06,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 614.58
+          }
+        },
+        {
+          "barsRead": 2,
+          "costR": 0.018518518518517504,
+          "decidedAt": 1767898740000,
+          "entry": 619.23,
+          "entryAt": 1767898620000,
+          "entryFill": {
+            "at": 1767898620000,
+            "gapped": false,
+            "price": 619.24,
+            "seenAt": 1767898680000
+          },
+          "exitFill": {
+            "at": 1767898680000,
+            "gapped": false,
+            "price": 618.16,
+            "seenAt": 1767898740000
+          },
+          "gapMinutes": 0,
+          "ideaId": "eccc05ad3023cb6d8c0223ccbb7b7094bee91805262c5e9736c8619f4b784687",
+          "netR": 3.2222222222220456,
+          "r": -1.0185185185185006,
+          "side": "LONG",
+          "state": "STOP_FIRST",
+          "stop": 618.17,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 622.73
+          }
+        },
+        {
+          "barsRead": 4,
+          "costR": 0.014925373134327801,
+          "decidedAt": 1767981720000,
+          "entry": 605.82,
+          "entryAt": 1767981480000,
+          "entryFill": {
+            "at": 1767981480000,
+            "gapped": false,
+            "price": 605.83,
+            "seenAt": 1767981540000
+          },
+          "exitFill": {
+            "at": 1767981660000,
+            "gapped": false,
+            "price": 604.49,
+            "seenAt": 1767981720000
+          },
+          "gapMinutes": 0,
+          "ideaId": "6cb6f5b99df1efe291916d2d521b6b025be4e7137b0cf041f506a558e0c49729",
+          "netR": 3.2462686567163006,
+          "r": -1.0149253731343142,
+          "side": "LONG",
+          "state": "STOP_FIRST",
+          "stop": 604.5,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 610.19
+          }
+        }
+      ],
+      "version": "backtest-engine/3",
+      "walkForward": {
+        "folds": [
+          {
+            "decidedAfterTestEnd": 0,
+            "fold": {
+              "index": 0,
+              "testEndMs": 1767830400000,
+              "testStartMs": 1767744000000,
+              "trainEndMs": 1767744000000,
+              "trainStartMs": 1767571200000
+            },
+            "test": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 1,
+                "TARGET_FIRST": 0
+              },
+              "decided": 1,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 1 decided trades, 30 required",
+              "wilson95": null
+            },
+            "train": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 1,
+                "TARGET_FIRST": 1
+              },
+              "decided": 2,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 2 decided trades, 30 required",
+              "wilson95": null
+            }
+          },
+          {
+            "decidedAfterTestEnd": 0,
+            "fold": {
+              "index": 1,
+              "testEndMs": 1767916800000,
+              "testStartMs": 1767830400000,
+              "trainEndMs": 1767830400000,
+              "trainStartMs": 1767571200000
+            },
+            "test": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 1,
+                "TARGET_FIRST": 0
+              },
+              "decided": 1,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 1 decided trades, 30 required",
+              "wilson95": null
+            },
+            "train": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 2,
+                "TARGET_FIRST": 1
+              },
+              "decided": 3,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 3 decided trades, 30 required",
+              "wilson95": null
+            }
+          },
+          {
+            "decidedAfterTestEnd": 0,
+            "fold": {
+              "index": 2,
+              "testEndMs": 1768003200000,
+              "testStartMs": 1767916800000,
+              "trainEndMs": 1767916800000,
+              "trainStartMs": 1767571200000
+            },
+            "test": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 1,
+                "TARGET_FIRST": 0
+              },
+              "decided": 1,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 1 decided trades, 30 required",
+              "wilson95": null
+            },
+            "train": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 3,
+                "TARGET_FIRST": 1
+              },
+              "decided": 4,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 4 decided trades, 30 required",
+              "wilson95": null
+            }
+          }
+        ],
+        "note": "Trades are placed by their entry instant (the ACTIONABLE knownAt). Nothing is fitted per fold.",
+        "outsideEveryTestWindow": 2,
+        "spec": {
+          "embargoMs": 0,
+          "endMs": 1768003200000,
+          "mode": "ANCHORED",
+          "startMs": 1767571200000,
+          "testMs": 86400000,
+          "trainMs": 172800000
+        }
+      }
+    },
+    "status": "OK"
+  },
+  "notEntered": {
+    "report": {
+      "audit": [
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+          "request": {
+            "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893"
+          },
+          "seq": 0,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 1,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        }
+      ],
+      "configHash": "41773451d7200b9745517fd7d5616911aa38cbc15aa861c52fe7097e3c876c80",
+      "costs": {
+        "basis": null,
+        "note": "R is net of the round-trip cost; costR is that cost as a share of the risk the reward gate used.",
+        "roundTripPerUnit": 0.02,
+        "totalCostRDecided": 0
+      },
+      "datasets": [
+        {
+          "contentId": "161430e1bebb794aecd3b22639fa8f2018ed8dcb76dfc10ece74bef78cdc897d",
+          "coverage": {
+            "bars": 93,
+            "firstTOpen": 1767623400000,
+            "lastClosedAt": 1767628980000
+          },
+          "gaps": [],
+          "provenance": "USER_IMPORT",
+          "rejected": [],
+          "symbol": "SPY"
+        },
+        {
+          "contentId": "92b5dc5f224b2780eead1721f8263ff393c3333cf66c45b4aa895f0abec0e552",
+          "coverage": {
+            "bars": 93,
+            "firstTOpen": 1767623400000,
+            "lastClosedAt": 1767628980000
+          },
+          "gaps": [],
+          "provenance": "USER_IMPORT",
+          "rejected": [],
+          "symbol": "QQQ"
+        }
+      ],
+      "fill": {
+        "fillModelVersion": "fill-model/1",
+        "positionsVersion": "positions/1",
+        "rule": "NEXT_BAR",
+        "slippageTicks": 1,
+        "tickSize": 0.01
+      },
+      "fillRule": "NEXT_BAR",
+      "kind": "BACKTEST",
+      "mode": "EXPLORATORY",
+      "omsVersion": "paper-oms/2",
+      "overfitting": {
+        "dsr": null,
+        "pbo": {
+          "reason": "PBO compares several configurations; one backtest is one configuration. Run it over a pre-registered grid.",
+          "status": "NOT_APPLICABLE"
+        },
+        "psr": null,
+        "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required"
+      },
+      "paramsInForce": {
+        "displacementWindowBars": 5,
+        "expiryBars": 30,
+        "minNetR": 2,
+        "minRangeFraction": 0.002,
+        "smtMaxAgeMinutes": 30
+      },
+      "refusedEntries": [],
+      "risk": {
+        "dailyLossLimitR": 1000,
+        "maxOpenPositions": 50,
+        "maxTradesPerDay": 50
+      },
+      "scope": "One unit per ACTIONABLE idea the risk gates admitted, filled by NEXT_BAR (oms/fillModel.ts): entry at the next bar's open plus slippage, stop at the worse of trigger and open, target at the better of limit and open (a touch counts as a fill, which is optimistic). A bar filling both exits is AMBIGUOUS and carries no R. R is realized net over the planned risk, so slippage and gaps show beyond -1R; slippage is charged on top of the round-trip cost. An entry no bar opened after is NOT_ENTERED. Untuned, versioned definitions; not evidence of an edge.",
+      "setupMethodVersion": "setup-rules/1:e7e97035152cb647",
+      "structureMethodVersion": "structure-rules/1:38dc0545263ffbd9",
+      "summary": {
+        "byState": {
+          "AMBIGUOUS_SAME_BAR": 0,
+          "NOT_ENTERED": 1,
+          "OPEN": 0,
+          "STOP_FIRST": 0,
+          "TARGET_FIRST": 0
+        },
+        "decided": 0,
+        "hitRate": null,
+        "meanR": null,
+        "minSample": 30,
+        "netR": null,
+        "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+        "wilson95": null
+      },
+      "trades": [
+        {
+          "barsRead": 0,
+          "costR": 0.0196078431372549,
+          "decidedAt": null,
+          "entry": 592.54,
+          "entryAt": 1767628980000,
+          "entryFill": null,
+          "exitFill": null,
+          "gapMinutes": 0,
+          "ideaId": "137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893",
+          "netR": 3.176470588235285,
+          "r": null,
+          "side": "LONG",
+          "state": "NOT_ENTERED",
+          "stop": 591.54,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 595.8
+          }
+        }
+      ],
+      "version": "backtest-engine/3",
+      "walkForward": {
+        "folds": [
+          {
+            "decidedAfterTestEnd": 0,
+            "fold": {
+              "index": 0,
+              "testEndMs": 1767830400000,
+              "testStartMs": 1767744000000,
+              "trainEndMs": 1767744000000,
+              "trainStartMs": 1767571200000
+            },
+            "test": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 0,
+                "TARGET_FIRST": 0
+              },
+              "decided": 0,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+              "wilson95": null
+            },
+            "train": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 1,
+                "OPEN": 0,
+                "STOP_FIRST": 0,
+                "TARGET_FIRST": 0
+              },
+              "decided": 0,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+              "wilson95": null
+            }
+          },
+          {
+            "decidedAfterTestEnd": 0,
+            "fold": {
+              "index": 1,
+              "testEndMs": 1767916800000,
+              "testStartMs": 1767830400000,
+              "trainEndMs": 1767830400000,
+              "trainStartMs": 1767571200000
+            },
+            "test": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 0,
+                "TARGET_FIRST": 0
+              },
+              "decided": 0,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+              "wilson95": null
+            },
+            "train": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 1,
+                "OPEN": 0,
+                "STOP_FIRST": 0,
+                "TARGET_FIRST": 0
+              },
+              "decided": 0,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+              "wilson95": null
+            }
+          },
+          {
+            "decidedAfterTestEnd": 0,
+            "fold": {
+              "index": 2,
+              "testEndMs": 1768003200000,
+              "testStartMs": 1767916800000,
+              "trainEndMs": 1767916800000,
+              "trainStartMs": 1767571200000
+            },
+            "test": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 0,
+                "TARGET_FIRST": 0
+              },
+              "decided": 0,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+              "wilson95": null
+            },
+            "train": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 1,
+                "OPEN": 0,
+                "STOP_FIRST": 0,
+                "TARGET_FIRST": 0
+              },
+              "decided": 0,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+              "wilson95": null
+            }
+          }
+        ],
+        "note": "Trades are placed by their entry instant (the ACTIONABLE knownAt). Nothing is fitted per fold.",
+        "outsideEveryTestWindow": 1,
+        "spec": {
+          "embargoMs": 0,
+          "endMs": 1768003200000,
+          "mode": "ANCHORED",
+          "startMs": 1767571200000,
+          "testMs": 86400000,
+          "trainMs": 172800000
+        }
+      }
+    },
+    "status": "OK"
+  },
+  "open": {
+    "report": {
+      "audit": [
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+          "request": {
+            "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+            "kind": "MARKET",
+            "price": null,
+            "qty": 1,
+            "side": "BUY",
+            "symbol": "SPY",
+            "tag": "entry:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893"
+          },
+          "seq": 0,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+          "from": "NEW",
+          "reason": null,
+          "seq": 1,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+          "price": 592.54,
+          "qty": 1,
+          "seq": 2,
+          "type": "FILL"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:entry",
+          "from": "ACCEPTED",
+          "reason": null,
+          "seq": 3,
+          "to": "FILLED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:stop",
+          "request": {
+            "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:stop",
+            "kind": "STOP",
+            "price": 591.54,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893"
+          },
+          "seq": 4,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:stop",
+          "from": "NEW",
+          "reason": null,
+          "seq": 5,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:target",
+          "request": {
+            "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:target",
+            "kind": "LIMIT",
+            "price": 595.8,
+            "qty": 1,
+            "side": "SELL",
+            "symbol": "SPY",
+            "tag": "exit:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893"
+          },
+          "seq": 6,
+          "type": "SUBMIT"
+        },
+        {
+          "at": 1767628980000,
+          "clientId": "SPY:137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893:target",
+          "from": "NEW",
+          "reason": null,
+          "seq": 7,
+          "to": "ACCEPTED",
+          "type": "TRANSITION"
+        }
+      ],
+      "configHash": "1a365247cf6c07a901e776258a390ce74678db41ec4e72ce3f071cbf02bfcbc8",
+      "costs": {
+        "basis": null,
+        "note": "R is net of the round-trip cost; costR is that cost as a share of the risk the reward gate used.",
+        "roundTripPerUnit": 0.02,
+        "totalCostRDecided": 0
+      },
+      "datasets": [
+        {
+          "contentId": "161430e1bebb794aecd3b22639fa8f2018ed8dcb76dfc10ece74bef78cdc897d",
+          "coverage": {
+            "bars": 93,
+            "firstTOpen": 1767623400000,
+            "lastClosedAt": 1767628980000
+          },
+          "gaps": [],
+          "provenance": "USER_IMPORT",
+          "rejected": [],
+          "symbol": "SPY"
+        },
+        {
+          "contentId": "92b5dc5f224b2780eead1721f8263ff393c3333cf66c45b4aa895f0abec0e552",
+          "coverage": {
+            "bars": 93,
+            "firstTOpen": 1767623400000,
+            "lastClosedAt": 1767628980000
+          },
+          "gaps": [],
+          "provenance": "USER_IMPORT",
+          "rejected": [],
+          "symbol": "QQQ"
+        }
+      ],
+      "fill": {
+        "rule": "LEVEL_TOUCH"
+      },
+      "fillRule": "LEVEL_TOUCH",
+      "kind": "BACKTEST",
+      "mode": "EXPLORATORY",
+      "omsVersion": "paper-oms/2",
+      "overfitting": {
+        "dsr": null,
+        "pbo": {
+          "reason": "PBO compares several configurations; one backtest is one configuration. Run it over a pre-registered grid.",
+          "status": "NOT_APPLICABLE"
+        },
+        "psr": null,
+        "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required"
+      },
+      "paramsInForce": {
+        "displacementWindowBars": 5,
+        "expiryBars": 30,
+        "minNetR": 2,
+        "minRangeFraction": 0.002,
+        "smtMaxAgeMinutes": 30
+      },
+      "refusedEntries": [],
+      "risk": {
+        "dailyLossLimitR": 1000,
+        "maxOpenPositions": 50,
+        "maxTradesPerDay": 50
+      },
+      "scope": "One unit per ACTIONABLE idea the risk gates admitted, filled by LEVEL_TOUCH: entry at the trigger close, exit at the level touched first. A bar touching both levels is AMBIGUOUS and carries no R. Slippage past the stop is not modelled. Untuned, versioned definitions; not evidence of an edge.",
+      "setupMethodVersion": "setup-rules/1:e7e97035152cb647",
+      "structureMethodVersion": "structure-rules/1:38dc0545263ffbd9",
+      "summary": {
+        "byState": {
+          "AMBIGUOUS_SAME_BAR": 0,
+          "NOT_ENTERED": 0,
+          "OPEN": 1,
+          "STOP_FIRST": 0,
+          "TARGET_FIRST": 0
+        },
+        "decided": 0,
+        "hitRate": null,
+        "meanR": null,
+        "minSample": 30,
+        "netR": null,
+        "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+        "wilson95": null
+      },
+      "trades": [
+        {
+          "barsRead": 0,
+          "costR": 0.0196078431372549,
+          "decidedAt": null,
+          "entry": 592.54,
+          "entryAt": 1767628980000,
+          "entryFill": {
+            "at": 1767628980000,
+            "gapped": false,
+            "price": 592.54,
+            "seenAt": 1767628980000
+          },
+          "exitFill": null,
+          "gapMinutes": 0,
+          "ideaId": "137459c5b251a7b02a2e6aa63385c4e6665e9b4867bc00b91914402b929d1893",
+          "netR": 3.176470588235285,
+          "r": null,
+          "side": "LONG",
+          "state": "OPEN",
+          "stop": 591.54,
+          "symbol": "SPY",
+          "target": {
+            "name": "RANGE_HIGH",
+            "price": 595.8
+          }
+        }
+      ],
+      "version": "backtest-engine/3",
+      "walkForward": {
+        "folds": [
+          {
+            "decidedAfterTestEnd": 0,
+            "fold": {
+              "index": 0,
+              "testEndMs": 1767830400000,
+              "testStartMs": 1767744000000,
+              "trainEndMs": 1767744000000,
+              "trainStartMs": 1767571200000
+            },
+            "test": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 0,
+                "TARGET_FIRST": 0
+              },
+              "decided": 0,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+              "wilson95": null
+            },
+            "train": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 1,
+                "STOP_FIRST": 0,
+                "TARGET_FIRST": 0
+              },
+              "decided": 0,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+              "wilson95": null
+            }
+          },
+          {
+            "decidedAfterTestEnd": 0,
+            "fold": {
+              "index": 1,
+              "testEndMs": 1767916800000,
+              "testStartMs": 1767830400000,
+              "trainEndMs": 1767830400000,
+              "trainStartMs": 1767571200000
+            },
+            "test": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 0,
+                "TARGET_FIRST": 0
+              },
+              "decided": 0,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+              "wilson95": null
+            },
+            "train": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 1,
+                "STOP_FIRST": 0,
+                "TARGET_FIRST": 0
+              },
+              "decided": 0,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+              "wilson95": null
+            }
+          },
+          {
+            "decidedAfterTestEnd": 0,
+            "fold": {
+              "index": 2,
+              "testEndMs": 1768003200000,
+              "testStartMs": 1767916800000,
+              "trainEndMs": 1767916800000,
+              "trainStartMs": 1767571200000
+            },
+            "test": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 0,
+                "STOP_FIRST": 0,
+                "TARGET_FIRST": 0
+              },
+              "decided": 0,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+              "wilson95": null
+            },
+            "train": {
+              "byState": {
+                "AMBIGUOUS_SAME_BAR": 0,
+                "NOT_ENTERED": 0,
+                "OPEN": 1,
+                "STOP_FIRST": 0,
+                "TARGET_FIRST": 0
+              },
+              "decided": 0,
+              "hitRate": null,
+              "meanR": null,
+              "minSample": 30,
+              "netR": null,
+              "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+              "wilson95": null
+            }
+          }
+        ],
+        "note": "Trades are placed by their entry instant (the ACTIONABLE knownAt). Nothing is fitted per fold.",
+        "outsideEveryTestWindow": 1,
+        "spec": {
+          "embargoMs": 0,
+          "endMs": 1768003200000,
+          "mode": "ANCHORED",
+          "startMs": 1767571200000,
+          "testMs": 86400000,
+          "trainMs": 172800000
+        }
+      }
+    },
+    "status": "OK"
+  },
+  "refused": {
+    "reasons": [
+      "config.risk: required (no default)",
+      "config.fill: required (no default): { rule: \"LEVEL_TOUCH\" } or { rule: \"NEXT_BAR\", slippageTicks, tickSize }",
+      "config.walkForward: a walk-forward spec is required (no default)"
+    ],
+    "status": "REFUSED"
+  }
+}
