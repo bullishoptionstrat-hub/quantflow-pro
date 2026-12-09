@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { apiFetch } from '@/lib/apiFetch'
 import { Panel } from '@/components/hud/Panel'
-import { missingInputs, type Inputs } from '@/components/setups/SetupReplay'
+import { backtestBody, EMPTY_BACKTEST, missingBacktestInputs, num, type BacktestInputs, type Inputs } from '@/lib/setupInputs'
 import { useJournal } from '@/lib/journalStore'
 import { importBacktestTrades, tradeRefusal, type PlaybookBacktestReport, type PlaybookSummary } from '@/lib/backtestImport'
 
@@ -20,73 +20,6 @@ import { importBacktestTrades, tradeRefusal, type PlaybookBacktestReport, type P
  */
 
 const MONO = "'JetBrains Mono', monospace"
-const DAY = 86_400_000
-
-export interface BacktestInputs extends Inputs {
-  fillRule: '' | 'LEVEL_TOUCH' | 'NEXT_BAR'
-  slippageTicks: string
-  tickSize: string
-  maxOpenPositions: string
-  maxTradesPerDay: string
-  dailyLossLimitR: string
-  wfStart: string
-  wfEnd: string
-  trainDays: string
-  testDays: string
-  embargoMinutes: string
-  wfMode: '' | 'ANCHORED' | 'ROLLING'
-}
-
-export const EMPTY_BACKTEST: BacktestInputs = {
-  symbolA: '', symbolB: '', fileA: null, fileB: null, marks: '', cost: '',
-  fillRule: '', slippageTicks: '', tickSize: '',
-  maxOpenPositions: '', maxTradesPerDay: '', dailyLossLimitR: '',
-  wfStart: '', wfEnd: '', trainDays: '', testDays: '', embargoMinutes: '', wfMode: '',
-}
-
-const num = (s: string): number | null => (s.trim() === '' || !Number.isFinite(Number(s.trim())) ? null : Number(s.trim()))
-const dateMs = (s: string): number | null => (/^\d{4}-\d{2}-\d{2}$/.test(s.trim()) ? Date.parse(`${s.trim()}T00:00:00Z`) : null)
-
-/** Which required inputs are missing or unreadable, by label. Empty means ready. */
-export function missingBacktestInputs(i: BacktestInputs): string[] {
-  const m = missingInputs(i)
-  if (i.fillRule === '') m.push('Fill rule')
-  if (i.fillRule === 'NEXT_BAR') {
-    if (num(i.slippageTicks) === null) m.push('Slippage ticks')
-    if (num(i.tickSize) === null) m.push('Tick size')
-  }
-  const named: [keyof BacktestInputs, string][] = [
-    ['maxOpenPositions', 'Max open positions'], ['maxTradesPerDay', 'Max trades per day'], ['dailyLossLimitR', 'Daily loss limit (R)'],
-    ['trainDays', 'Train days'], ['testDays', 'Test days'], ['embargoMinutes', 'Embargo minutes'],
-  ]
-  for (const [k, label] of named) if (num(i[k] as string) === null) m.push(label)
-  if (dateMs(i.wfStart) === null) m.push('Walk-forward start (YYYY-MM-DD)')
-  if (dateMs(i.wfEnd) === null) m.push('Walk-forward end (YYYY-MM-DD)')
-  if (i.wfMode === '') m.push('Walk-forward mode')
-  return m
-}
-
-/** The request body. Only called once `missingBacktestInputs` is empty. */
-export function backtestBody(i: BacktestInputs) {
-  const a = i.symbolA.trim().toUpperCase(), b = i.symbolB.trim().toUpperCase()
-  const fill = i.fillRule === 'NEXT_BAR'
-    ? { rule: 'NEXT_BAR', slippageTicks: num(i.slippageTicks), tickSize: num(i.tickSize) }
-    : { rule: i.fillRule }
-  return {
-    config: {
-      symbols: [a, b], timestampMarks: i.marks, costs: { roundTripPerUnit: num(i.cost) },
-      fill,
-      risk: { maxOpenPositions: num(i.maxOpenPositions), maxTradesPerDay: num(i.maxTradesPerDay), dailyLossLimitR: num(i.dailyLossLimitR) },
-      walkForward: {
-        startMs: dateMs(i.wfStart), endMs: dateMs(i.wfEnd),
-        trainMs: num(i.trainDays)! * DAY, testMs: num(i.testDays)! * DAY, embargoMs: num(i.embargoMinutes)! * 60_000,
-        mode: i.wfMode,
-      },
-    },
-    csv: { [a]: i.fileA, [b]: i.fileB },
-  }
-}
-
 type State =
   | { kind: 'idle' } | { kind: 'running' }
   | { kind: 'refused'; reasons: string[] } | { kind: 'error'; message: string }

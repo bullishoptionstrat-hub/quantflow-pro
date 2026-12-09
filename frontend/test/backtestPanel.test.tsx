@@ -15,7 +15,7 @@ import { evaluateTicket, minutesOf, ticketRecord, visibleGates, type TicketInput
 import { importBacktestTrades, paperEntryId, type PlaybookBacktestReport } from '@/lib/backtestImport'
 import { ticketSummary } from '@/lib/ticketSummary'
 import { STORAGE_KEY } from '@/lib/journalStore'
-import { missingBacktestInputs, backtestBody, EMPTY_BACKTEST } from '@/components/setups/BacktestPanel'
+import { missingBacktestInputs, backtestBody, EMPTY_BACKTEST } from '@/lib/setupInputs'
 
 const fixture = JSON.parse(readFileSync(join(__dirname, '..', '..', 'backend', 'test', 'fixtures', 'playbookBacktest.json'), 'utf8'))
 const report = (k: 'full' | 'ambiguous' | 'open' | 'notEntered'): PlaybookBacktestReport => fixture[k].report
