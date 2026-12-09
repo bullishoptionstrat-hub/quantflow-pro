@@ -239,3 +239,18 @@ Split in two, as the ledger was (#168/#170):
 
 Not picked: anything on the standing skip list (paid data, production
 migrations, secrets, playbook definitions, a real sensitivity grid).
+
+## Chosen 2026-12-08 (after #173)
+
+**The n<30 consistency check across pages**, (c) from 2026-11-18, $0 and no
+decision. Phase 11 is still blocked by live bars.
+
+- `backend/test/sampleFloor.test.ts` holds `frontend/lib/journal.ts`'s
+  `MIN_SAMPLE` equal to `MIN_PUBLISHABLE_SAMPLE`, the constant is declared once,
+  and no backend summary carries a literal `minSample`.
+- `frontend/test/sampleFloor.test.ts` scans `lib/`, `components/` and `app/`
+  (comments stripped) for a floor typed as a bare 30, in copy or a comparison.
+  It found two, both static copy: the backtest panel and the `/ledger`
+  subtitle. Both now read `MIN_SAMPLE`.
+- Rates computed client-side already used `MIN_SAMPLE`, and server rates
+  render the payload's `minSample`; neither changed.
