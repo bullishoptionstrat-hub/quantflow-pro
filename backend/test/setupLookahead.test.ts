@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { Bar } from '../src/market/bar';
 import { importBarsCsv } from '../src/market/barImport';
 import { EMPTY_LEDGER, SETUP_BLOCKER_CODES, evaluateSetups } from '../src/setups';
@@ -20,6 +20,9 @@ import { STRUCTURE_METHOD_VERSION } from '../src/structure/params';
 import { stripComments } from './zeroDefaults';
 
 const SRC = join(__dirname, '..', 'src');
+
+/** A path under src/, written with '/' on every platform, so lists and the hash do not depend on the OS. */
+const srcPath = (f: string) => relative(SRC, f).split(sep).join('/');
 const SETUPS = join(SRC, 'setups');
 const FIX = join(__dirname, 'fixtures', 'bars');
 
@@ -120,9 +123,9 @@ test('nothing outside src/research and src/backtest calls the setup engine: no r
     return out;
   };
   const callers = walk(SRC)
-    .filter((f) => !f.startsWith(SETUPS + '/') && !f.startsWith(join(SRC, 'research') + '/') && !f.startsWith(join(SRC, 'backtest') + '/'))
+    .filter((f) => !f.startsWith(SETUPS + sep) && !f.startsWith(join(SRC, 'research') + sep) && !f.startsWith(join(SRC, 'backtest') + sep))
     .filter((f) => [...stripComments(readFileSync(f, 'utf8')).matchAll(/from\s*['"](\.[^'"]+)['"]/g)]
       .some((m) => resolve(dirname(f), m[1]).startsWith(SETUPS)))
-    .map((f) => relative(SRC, f));
+    .map((f) => srcPath(f));
   assert.deepEqual(callers, []);
 });
