@@ -139,6 +139,7 @@ Phases 1–6 are $0 and need no user decision. Later phases name what blocks the
   - An equity curve with drawdown.
   - A process-vs-outcome matrix.
 - **Acceptance:** analytics never mixes paper and live; no rate below 30.
+- **Status (2026-12-08):** the analytics are built, and backtest fills reach the journal as PAPER from the `/setups` backtest panel (an explicit import, idempotent per idea), not automatically; a live paper OMS feed waits on Phase 7's persistence.
 
 ### Phase 7: persistence (needs the user to approve production migrations)
 - **Deliverables:**

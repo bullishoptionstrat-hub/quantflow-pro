@@ -17,13 +17,19 @@ function n(v: number | null | undefined, digits = 2): string {
   return s.includes('.') ? s.replace(/\.?0+$/, '') : s
 }
 
+function originLine(o: TicketRecord['origin']): string {
+  if (o === null) return 'origin: typed by hand'
+  if (o.kind === 'BACKTEST') return `origin: backtest paper fill ${o.ideaId} (${o.engineVersion}, ${o.fillRule}, config ${o.configHash.slice(0, 12)}, ${o.setupMethodVersion})`
+  return `origin: replay idea ${o.ideaId} (${o.setup}, ${o.setupMethodVersion})`
+}
+
 export function ticketSummary(r: TicketRecord): string {
   const p = r.plan
   const lines = [
     `QUANTFLOW TICKET · ${r.state} · NOT AN ORDER`,
     `created ${r.createdAt} · schema ${r.schema} · contract spec ${r.specStatus}`,
     `${r.symbol}${r.contract ? ` (${r.contract})` : ''} · ${r.direction} · setup ${r.setupId || '—'} · model ${r.model}`,
-    r.origin ? `origin: replay idea ${r.origin.ideaId} (${r.origin.setup}, ${r.origin.setupMethodVersion})` : 'origin: typed by hand',
+    originLine(r.origin),
     `entry ${n(p.entry)} · stop ${n(p.stop)} · units ${n(p.units, 0)} · planned risk ${n(p.plannedRisk)} · blended net R ${n(p.blendedNetR)} (min ${n(p.minR)})`,
     `budget ${n(p.riskBudget)} · cost/unit ${n(p.costPerUnit)} · slippage ticks ${n(p.slippageTicks)}`,
     ...p.targets.map((t, i) => `target ${i + 1}: ${n(t.price)} ${t.kind ?? ''} · units ${n(t.units, 0)} · net R ${n(t.netR)}`.trimEnd()),
