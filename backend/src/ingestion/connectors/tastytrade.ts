@@ -5,10 +5,14 @@
  */
 import axios from 'axios';
 import WebSocket from 'ws';
+import { isShuttingDown } from '../../lifecycle';
+import { noteUnparsedFrame } from '../frameHealth';
+import { watchLiveness } from '../wsLiveness';
 import { LegacyFlowEvent as FlowEvent } from '../index';
 import { computeHeatScore } from '../heatScore';
 import { classifySweep } from '../sweepDetector';
 import { numeric, orUndefined } from '../optionalNumber';
+import { singleFlight } from '../singleFlight';
 
 const USER = process.env.TASTYTRADE_USER || '';
 const PASS = process.env.TASTYTRADE_PASS || '';
@@ -102,6 +106,7 @@ async function fetchOptionChain(symbol: string): Promise<void> {
 }
 
 function startWebSocket(): void {
+  if (isShuttingDown()) return;
   if (!sessionToken) return;
   const ws = new WebSocket(`${WS_BASE}?token=${sessionToken}`);
 
@@ -123,11 +128,18 @@ function startWebSocket(): void {
           fetchOptionChain(sym).catch(() => {});
         }
       }
-    } catch {}
+    } catch {
+      noteUnparsedFrame('tastytrade');
+    }
   });
 
   ws.on('error', () => {});
-  ws.on('close', () => { setTimeout(startWebSocket, 10000).unref(); });
+  // A socket whose path dies without a FIN never closes, so the reconnect on
+  // `close` never runs. Silence past the bound terminates it. See wsLiveness.ts.
+  watchLiveness(ws, (silentMs) => {
+    console.error(`[tastytrade] no message or pong for ${Math.round(silentMs / 1000)}s — terminating to reconnect`);
+  });
+  ws.on('close', () => { if (isShuttingDown()) return; setTimeout(startWebSocket, 10000).unref(); });
 }
 
 export async function startTastytrade(): Promise<void> {
@@ -141,7 +153,7 @@ export async function startTastytrade(): Promise<void> {
   if (!ok) return;
 
   // Re-login every 23h (session expires in 24h)
-  setInterval(login, 23 * 60 * 60_000).unref();
+  setInterval(singleFlight('tastytrade:login', login), 23 * 60 * 60_000).unref();
 
   startWebSocket();
 
@@ -152,6 +164,6 @@ export async function startTastytrade(): Promise<void> {
     }
   }
   await poll();
-  setInterval(poll, 5 * 60_000).unref();
+  setInterval(singleFlight('tastytrade', poll), 5 * 60_000).unref();
   console.log('[tastytrade] Started — streaming + polling every 5min');
 }

@@ -460,7 +460,17 @@ every day is sample.
       have `entitled` as the one branch never observed, which is the shape
       `entitlement.ts` refuses. The right-shape branch therefore stays a `warn`
       with the sentence it always had: shape is not validity.
-- [ ] **1.1d — Run the store's read paths against a real Postgres. Opened
+- [x] **1.1d — Run the store's read paths against a real Postgres.** *Done
+      2026-10-23 (F-22), against PostgreSQL + PostgREST rather than Supabase.*
+      `npm run test:pg` boots a throwaway stack with every file in `supabase/`
+      applied and runs twenty tests, most of them comparing this store with the
+      memory store. It found `in.(…)` URLs past the client's 16 KB header
+      limit at production size (every chunked path, and `listUngraded`
+      unchunked), a double-counted exclusion, and a drifted incident note.
+      Bound (b) below turned out smaller than estimated: a static PostgREST
+      binary, the distro's PostgreSQL, a 60-line shim, and no container.
+      Supabase's own gateway and keys remain unmeasured, and that is 1.1c.
+      *Original text:* Opened
       2026-09-21 by PR #66, which named it as the thing to do before the next
       merge and could not do it.** `listUngraded`, `trackRecord` and
       `listOutcomes` are covered by fixtures shaped like PostgREST replies.
@@ -508,8 +518,18 @@ every day is sample.
       market-data agreement says about non-professional subscriber status.
       Read both before funding — the plan leans on this item, so it should not
       be the sentence that reads as free.
+      **Correction, 2026-10-24 (F-23): "the connector is already written" was
+      not true in the sense that mattered.** As written it subscribed to the
+      underlyings, dropped every timesale, and filed SPXW under an underlying
+      called "SPXW" — a funded account would have delivered **no options
+      prints at all**, behind a source reporting `connected`. It now subscribes
+      to a stated contract universe (two nearest expirations, ±5% strikes, 100
+      contracts per underlying, published on `/api/health` as
+      `tradierUniverse`) and parses timesales with their quote. It has still
+      **never run against Tradier**: every mapping is SEARCH_ONLY until the
+      first live session, which is the first thing to check after funding.
       With that said: it is `PERMITTED` for DISPLAY **and** PERSIST in
-      `PRIVATE_RESEARCH`, the connector is already written, and
+      `PRIVATE_RESEARCH`, the connector is now written, and
       `probeTradierToken()` already distinguishes prod / sandbox / rejected.
       This is the single highest-leverage act in the whole document: it turns
       the terminal on. It may also retire Phase 0.4 — if Tradier can
@@ -759,23 +779,19 @@ Only after there is something to show. Ordered by "will you open it every day":
       non-observed prints, and it says so. *The original description:* A
       morning view: overnight flow, today's GEX profile, gamma flip, the
       track record to date. One screen, opened once a day.
-- [x] **5.3 — Alerting that names its own trigger.** *Written 2026-10-13
-      without a shell; verified 2026-10-22. The predicted first-run failure
-      happened (`FlowEvent` declared `alert_trigger`, the recorded `flow.json`
-      predated it) and was closed by re-capturing, not editing; the new
-      recording carries one heat-75 signal with a non-null trigger, so the
-      wire-pairing test exercises both branches on real output.* The backend publishes `alert_trigger` on every signal:
-      the rule, field, operator, threshold and the value that crossed it, or
-      `null`. `is_unusual` is derived from it, so the two cannot disagree.
-      Every alert row shows that rule plus each out-of-band channel whose own
-      rule matched (speech > 80, desktop > 85), and whether it was delivered
-      or why not. Speech and the desktop notification now fire only through
-      an alert, so nothing reaches a speaker or the desktop without a row
-      naming the rule that sent it. *The original description:* Alerting that
-      names its own trigger. Ledger line 98 records the
+- [x] **5.3** Alerting that names its own trigger. *Done 2026-10-24.* Every
+      power alert carries `trigger`: the heat that crossed the line, the
+      backend's threshold as published on the event (`unusual_threshold`, or
+      `null` — never a browser-side 75), and whether it was actually spoken or
+      pushed. Speech and push now fire only for alerts, so nothing is announced
+      without a row. *Original text:* Alerting that names its own trigger. Ledger line 98 records the
       power-alerts page describing a trigger the code did not implement and
       crediting a model that did not exist. Whatever fires, the rule that
       fired it goes on the row.
+      *The PR that shipped 5.2 and 5.4 (written 2026-10-13, merged 2026-12)
+      also carried its own 5.3 (`FlowEvent.alert_trigger`, `lib/alertRules.ts`).
+      Main had already closed 5.3 as above, so that half was dropped at the
+      merge rather than shipping two descriptions of one rule.*
 - [x] **5.4 — IV term structure; IV rank and percentile refused.** *Written
       2026-10-13 without a shell; verified 2026-10-22, and the open units
       question below is closed: a live SPY chain (trade date 2026-10-21,

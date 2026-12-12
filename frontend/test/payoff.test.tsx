@@ -16,7 +16,7 @@
  * The chart was also headed **P/L AT EXPIRY** while plotting `T = dte/365`,
  * which is the model value today across spot prices.
  */
-import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
+import { describe, expect, test, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { computePLCurve } from '@/lib/blackScholes'
 import { expiryPayoff, extremes, breakevens, netCost } from '@/lib/payoff'
@@ -118,6 +118,17 @@ const quote = (o: Record<string, unknown> = {}) => ({
 function mockApi(impl: (path: string) => unknown) {
   vi.doMock('@/lib/apiFetch', () => ({ apiFetch: vi.fn(async (p: string) => impl(p)) }))
 }
+
+// The first render compiles StrategyBuilder and its chart library. On a cold
+// transform cache (a fresh checkout, as CI has) that took 22.6s, past the 5s
+// test budget; the timed-out test's render then landed after cleanup and the
+// next test found two builders. Compile once here, under the same mock, so no
+// test's budget pays for it. resetModules re-evaluates; the transform is cached.
+beforeAll(async () => {
+  mockApi(() => ok({ quotes: [] }))
+  await import('@/components/calculator/StrategyBuilder')
+  vi.doUnmock('@/lib/apiFetch')
+}, 120_000)
 
 beforeEach(() => vi.resetModules())
 afterEach(() => vi.doUnmock('@/lib/apiFetch'))

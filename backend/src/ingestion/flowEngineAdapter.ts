@@ -25,10 +25,12 @@ import {
 import type {
   ClassifiedSignal,
   ContractStats,
+  FlowEngineConfig,
   InferredSide,
   OptionTradeEvent,
 } from '../flow-engine/types';
-import { classifySource, type RightsClass } from '../provenance/rights';
+import { DEFAULT_CONFIG } from '../flow-engine/types';
+import { classifySource, isSimulatedSource, type RightsClass } from '../provenance/rights';
 
 // ─── Input ──────────────────────────────────────────────────────────────────
 
@@ -60,6 +62,16 @@ export interface RawPrint {
    */
   receivedAt?: number;
   symbol: string;                 // underlying, e.g. "SPY"
+  /**
+   * The option root, when the source names it — `SPXW` under the underlying
+   * `SPX`. The contract's identity (its OCC symbol, the key for the NBBO book
+   * and the stats table) is built from it; absent, the root is taken to be the
+   * underlying, which is true for every equity and ETF on the watch lists and
+   * false for SPX weeklies. Building identity from the underlying alone merged
+   * an AM-settled SPX monthly with the PM-settled SPXW weekly sharing its date
+   * and strike — two contracts, one book.
+   */
+  root?: string;
   expiry: string;                 // ISO date, "2026-06-19"
   strike: number;
   right: 'C' | 'P';
@@ -155,12 +167,17 @@ export interface WireFlowEvent {
   /** `heat_score >= UNUSUAL_SCORE`. The threshold lives here and nowhere else. */
   is_unusual: boolean;
   /**
-   * The rule that made this signal `is_unusual`, stated on the signal, or
-   * `null` when nothing fired. Always present as a key. ROADMAP 5.3: whatever
-   * fires, the rule that fired it goes on the row. `is_unusual` is derived
-   * from this, so the flag and the stated rule cannot disagree.
+   * The threshold `is_unusual` was decided against — `UNUSUAL_SCORE` at the
+   * moment this signal was classified.
+   *
+   * Published so a power alert can name the rule that raised it (ROADMAP
+   * 5.3). The frontend used to state "75 or above" in its own copy, which
+   * was the threshold's second home: correct only while nobody changed the
+   * first. Carried per event rather than once on `/api/health` because a row
+   * records what was true when *it* fired, and a deploy can move the line
+   * between two alerts in one session.
    */
-  alert_trigger: AlertTrigger | null;
+  unusual_threshold: number;
   exchange_count: number;
   /**
    * Every venue the contributing records named, and whether the size at each
@@ -272,10 +289,10 @@ export function occSymbol(
   return `${underlying}${y.slice(2)}${m}${d}${right}${strikePart}`;
 }
 
-const contractStats = new Map<string, ContractStats>();
 const MAX_TRACKED_CONTRACTS = 5_000;
 
-function recordStats(symbol: string, print: RawPrint): void {
+function recordStats(S: IngestorState, symbol: string, print: RawPrint): void {
+  const { contractStats } = S;
   const prev = contractStats.get(symbol);
   if (!prev && contractStats.size >= MAX_TRACKED_CONTRACTS) {
     // Bounded: drop the oldest insertion rather than growing without limit.
@@ -297,11 +314,6 @@ function recordStats(symbol: string, print: RawPrint): void {
   });
 }
 
-// ─── Engine instance ────────────────────────────────────────────────────────
-
-const engine = new FlowEngine({}, (sym) => contractStats.get(sym));
-
-/** Source label per print id, so emitted signals keep their provenance. */
 /**
  * Whether the venues on a signal were each separately observed.
  *
@@ -323,11 +335,7 @@ interface PrintOrigin {
   venueAllocation: VenueAllocation;
 }
 
-const printSource = new Map<string, PrintOrigin>();
 const MAX_TRACKED_PRINTS = 20_000;
-
-let seq = 0;
-let lastPrintTs = 0;
 
 // ─── Signal observers ───────────────────────────────────────────────────────
 
@@ -357,22 +365,11 @@ export type SignalObserver = (
   origin: SignalOrigin,
 ) => void;
 
-const observers: SignalObserver[] = [];
-
-export function onSignal(fn: SignalObserver): void {
-  observers.push(fn);
-}
-
-/** Test seam. */
-export function __clearSignalObservers(): void {
-  observers.length = 0;
-}
-
-function notify(sigs: ClassifiedSignal[]): void {
-  if (observers.length === 0) return;
+function notify(S: IngestorState, sigs: ClassifiedSignal[]): void {
+  if (S.observers.length === 0) return;
   for (const sig of sigs) {
-    const origin = originOf(sig);
-    for (const fn of observers) {
+    const origin = originOf(S, sig);
+    for (const fn of S.observers) {
       try {
         fn(sig, origin);
       } catch (err) {
@@ -393,8 +390,8 @@ function notify(sigs: ClassifiedSignal[]): void {
  * a rights decision taken on the first print alone would let one permitted
  * print carry an entire cluster of unverified ones into the record.
  */
-function originOf(sig: ClassifiedSignal): SignalOrigin {
-  const resolved = sig.printIds.map((id) => printSource.get(id));
+function originOf(S: IngestorState, sig: ClassifiedSignal): SignalOrigin {
+  const resolved = sig.printIds.map((id) => S.printSource.get(id));
   const origins = resolved.filter(Boolean);
   const sources = [...new Set(origins.map((o) => o!.source))];
 
@@ -429,11 +426,8 @@ function originOf(sig: ClassifiedSignal): SignalOrigin {
  * every row is rejected looks exactly like a quiet tape. `sourceNotes` is the
  * channel for "arriving and qualified", which is what this is.
  */
-const unreadableExpiries: Record<string, number> = {};
-/** The first malformed value seen per source, so the note can name the shape. */
-const unreadableExpirySample: Record<string, string> = {};
-
-function noteUnreadableExpiry(source: string, expiry: string): void {
+function noteUnreadableExpiry(S: IngestorState, source: string, expiry: string): void {
+  const { unreadableExpiries, unreadableExpirySample } = S;
   const n = (unreadableExpiries[source] ?? 0) + 1;
   unreadableExpiries[source] = n;
   if (unreadableExpirySample[source] === undefined) {
@@ -453,17 +447,90 @@ function noteUnreadableExpiry(source: string, expiry: string): void {
 }
 
 /**
- * Per source: how many prints were refused, and an example of the value.
+ * Epoch milliseconds a trade or quote stamp may take: 2000-01-01 to 2100-01-01.
  *
- * Read by `getIngestionStatus()` into `sourceNotes`. Exported rather than
- * folded into a note string here, because formatting a health note is that
- * module's job and a second copy of the vocabulary is how `sourceNotes` and
- * `sourceErrors` would start disagreeing.
+ * Wide on purpose. It is not a freshness rule; it is a units rule. A stamp in
+ * seconds lands in 1970 and one in micro- or nanoseconds lands tens of
+ * thousands of years ahead, and both are outside it by orders of magnitude.
  */
-export function unreadableExpiryCounts(): Record<string, { count: number; sample: string }> {
+const EPOCH_MS_MIN = Date.UTC(2000, 0, 1);
+const EPOCH_MS_MAX = Date.UTC(2100, 0, 1);
+
+/**
+ * How far ahead of its own receipt a stamp may be: the clock skew the Tradier
+ * validator already tolerates (`maxClockSkewMs`). A trade cannot happen after
+ * it was received; beyond skew, the clock or the units are wrong.
+ */
+export const MAX_STAMP_AHEAD_OF_RECEIPT_MS = 5 * 60_000;
+
+/**
+ * Why a stamp cannot be read as the moment something happened, or null if it
+ * can. `receivedAt` is undefined for replay, which has no receipt to bound by.
+ */
+export function stampFault(ts: number, receivedAt: number | undefined): string | null {
+  if (typeof ts !== 'number' || !Number.isFinite(ts)) return 'is not a number';
+  if (ts < EPOCH_MS_MIN || ts > EPOCH_MS_MAX) {
+    return 'is not epoch milliseconds (seconds, micro- or nanoseconds?)';
+  }
+  if (receivedAt !== undefined && ts > receivedAt + MAX_STAMP_AHEAD_OF_RECEIPT_MS) {
+    return 'is more than 5 min after the print was received';
+  }
+  return null;
+}
+
+function noteUnreadableTradeTime(S: IngestorState, source: string, ts: unknown, why: string): void {
+  const n = (S.unreadableTradeTimes[source] ?? 0) + 1;
+  S.unreadableTradeTimes[source] = n;
+  if (S.unreadableTradeTimeSample[source] === undefined) {
+    S.unreadableTradeTimeSample[source] = `${String(ts).slice(0, 24)} ${why}`;
+  }
+  if (n === 1 || n % 500 === 0) {
+    console.warn(
+      `[${source}] ${n} print(s) refused: trade time ${S.unreadableTradeTimeSample[source]}. ` +
+      `The print is dropped rather than published with a fabricated date.`,
+    );
+  }
+}
+
+/**
+ * Per source: how many prints passed every check above, and when the last one
+ * did, on this process's clock.
+ *
+ * `sources` on /api/health says whether a connector ran and its last cycle
+ * succeeded. It cannot say whether anything is arriving: a stream can be
+ * connected and deliver nothing usable (F-23 was exactly that). This is the
+ * fact underneath, recorded rather than inferred: receipt time, never the
+ * vendor's stamp, because the vendor's stamp is last session's close
+ * off-hours and would make a live stream look stale. No threshold is applied
+ * here; how old is too old depends on the source and the session.
+ */
+function notePrintAccepted(S: IngestorState, source: string): void {
+  const prev = S.acceptedPrints[source];
+  S.acceptedPrints[source] = { count: (prev ? prev.count : 0) + 1, lastAt: S.now() };
+}
+
+function printActivityOf(S: IngestorState): Record<string, { accepted: number; lastAcceptedAt: string }> {
+  const out: Record<string, { accepted: number; lastAcceptedAt: string }> = {};
+  for (const [source, { count, lastAt }] of Object.entries(S.acceptedPrints)) {
+    out[source] = { accepted: count, lastAcceptedAt: new Date(lastAt).toISOString() };
+  }
+  return out;
+}
+
+/** Per source: prints refused for an unreadable trade time, and an example. */
+function unreadableTradeTimeCountsOf(S: IngestorState): Record<string, { count: number; sample: string }> {
   const out: Record<string, { count: number; sample: string }> = {};
-  for (const [source, count] of Object.entries(unreadableExpiries)) {
-    out[source] = { count, sample: unreadableExpirySample[source] ?? '' };
+  for (const [source, count] of Object.entries(S.unreadableTradeTimes)) {
+    out[source] = { count, sample: S.unreadableTradeTimeSample[source] ?? '' };
+  }
+  return out;
+}
+
+/** Per source: how many prints were refused, and an example of the value. */
+function unreadableExpiryCountsOf(S: IngestorState): Record<string, { count: number; sample: string }> {
+  const out: Record<string, { count: number; sample: string }> = {};
+  for (const [source, count] of Object.entries(S.unreadableExpiries)) {
+    out[source] = { count, sample: S.unreadableExpirySample[source] ?? '' };
   }
   return out;
 }
@@ -472,7 +539,7 @@ export function unreadableExpiryCounts(): Record<string, { count: number; sample
  * Feed one print. Returns the signals finalized by this print (often none —
  * the engine emits on burst close, not per trade).
  */
-export function ingestPrint(print: RawPrint): WireFlowEvent[] {
+function ingestInto(S: IngestorState, print: RawPrint): WireFlowEvent[] {
   // `strike` joined this guard late. It was the one field of the five that a
   // caller could leave absent: `occSymbol` pads `Math.round(0 * 1000)` to
   // `00000000` without complaint, so a strike-0 print became a real-looking
@@ -487,6 +554,11 @@ export function ingestPrint(print: RawPrint): WireFlowEvent[] {
   // gets it without knowing about it.
   if (!print.symbol || !print.expiry || !(print.price > 0) || !(print.size > 0)) return [];
   if (!(print.strike > 0)) return [];
+  // `> 0` admits Infinity. No producer sends one today (each connector reads
+  // its numbers through a finite-only helper), but this is the seam every
+  // source converges on, and an infinite price is published as a premium of
+  // Infinity, which JSON turns into null on the wire.
+  if (!Number.isFinite(print.price) || !Number.isFinite(print.size) || !Number.isFinite(print.strike)) return [];
   // `expiry` was the sixth field, and it was checked for TRUTHINESS only —
   // which is exactly what `strike` was before the line above, and produced the
   // same class of outcome. Measured through this function, one print at
@@ -516,20 +588,47 @@ export function ingestPrint(print: RawPrint): WireFlowEvent[] {
   // against a live vendor from this tree — so a format mismatch surfaces here,
   // counted and named on /api/health, instead of as a tape of 0DTE prints.
   if (Number.isNaN(expiryInstantMs(print.expiry))) {
-    noteUnreadableExpiry(print.source, print.expiry);
+    noteUnreadableExpiry(S, print.source, print.expiry);
     return [];
   }
 
-  const ts = print.ts ?? Date.now();
+  // A root the source named but this cannot read is refused rather than
+  // replaced with the underlying: substituting it is the SPX/SPXW merge the
+  // field exists to prevent.
+  if (print.root !== undefined && !/^[A-Z][A-Z0-9]{0,5}$/.test(print.root)) return [];
+
   // Receipt time is stamped here, at the boundary — the earliest moment this
   // process could possibly have known about the print. Distinct from `ts`,
   // which is when it happened at the venue; the gap between them is the feed
   // latency a forward measurement must be charged.
-  const receivedAt = print.receivedAt ?? (print.replay ? undefined : Date.now());
-  lastPrintTs = Math.max(lastPrintTs, ts);
-  const symbol = occSymbol(print.symbol, print.expiry, print.right, print.strike);
+  const receivedAt = print.receivedAt ?? (print.replay ? undefined : S.now());
+  // The trade time was the one field of a print nothing checked. Measured
+  // through this function, one SPY print against a November expiry:
+  //
+  //     ts in ms (control)  -> dte 25
+  //     ts in seconds       -> dte 20757, trade dated 1970
+  //     ts in microseconds  -> dte 0 (published as 0DTE), dated ~year 58000
+  //     ts in nanoseconds   -> threw "Invalid time value" out of ingestPrint
+  //     ts NaN              -> threw "Invalid time value"
+  //
+  // A unit mix-up is the likely vendor change (Polygon sends nanoseconds,
+  // Tradier milliseconds), and the microsecond row is the expiry finding again:
+  // a wrong date that reads as the loudest bucket rather than as unknown. An
+  // absent `ts` still means "now", because a source that sends none is
+  // stamping receipt, which is honest.
+  if (print.ts !== undefined) {
+    const why = stampFault(print.ts, receivedAt);
+    if (why) {
+      noteUnreadableTradeTime(S, print.source, print.ts, why);
+      return [];
+    }
+  }
+  const ts = print.ts ?? S.now();
+  S.lastPrintTs = Math.max(S.lastPrintTs, ts);
+  notePrintAccepted(S, print.source);
+  const symbol = occSymbol(print.root ?? print.symbol, print.expiry, print.right, print.strike);
 
-  recordStats(symbol, print);
+  recordStats(S, symbol, print);
 
   // NBBO first: a trade with no fresh quote can only ever infer AMBIGUOUS.
   //
@@ -541,9 +640,23 @@ export function ingestPrint(print: RawPrint): WireFlowEvent[] {
   // judge. A quote from after the trade is refused outright by `inferSide`.
   const bid = print.bid;
   const ask = print.ask;
-  if (bid !== undefined && ask !== undefined && ask > 0 && ask >= bid
-      && !print.tradeTimeUnknown) {
-    engine.onQuote({ ts: print.quoteTs ?? ts, contractSymbol: symbol, bid, ask });
+  // A quote stamp nobody can read is withheld rather than trusted: NaN passes
+  // both the staleness test and the after-the-trade test, because every
+  // comparison with NaN is false, so it read as perfectly fresh. Without the
+  // quote the side is AMBIGUOUS, which is the honest answer.
+  const quoteTsOk = print.quoteTs === undefined || stampFault(print.quoteTs, receivedAt) === null;
+  // A quote is a finite, non-negative bid at or below a finite, positive ask.
+  // Measured before this check: an ask of Infinity passed `ask > 0 && ask >=
+  // bid`, became the NBBO, and put the print below an infinite midpoint, so it
+  // was published SELL_LEAN and BEARISH, a direction read off a number that is
+  // not a price. The engine's own book (`nbbo.ts`) already drops a negative
+  // bid and a non-positive ask, but not an infinite one; the finite test is
+  // the part this adds, and `bid >= 0` restates the engine's rule here so the
+  // seam's condition is complete on its own.
+  const quoteOk = bid !== undefined && ask !== undefined
+    && Number.isFinite(bid) && Number.isFinite(ask) && bid >= 0 && ask > 0 && ask >= bid;
+  if (quoteOk && !print.tradeTimeUnknown && quoteTsOk) {
+    S.engine.onQuote({ ts: print.quoteTs ?? ts, contractSymbol: symbol, bid, ask });
   }
 
   // ONE upstream record is ONE observed execution.
@@ -573,7 +686,8 @@ export function ingestPrint(print: RawPrint): WireFlowEvent[] {
   const out: ClassifiedSignal[] = [];
 
   {
-    const id = print.id ?? `p${++seq}`;
+    const { printSource } = S;
+    const id = print.id ?? `p${++S.seq}`;
     // Evict the oldest entries rather than clearing: a wholesale clear would
     // drop the origins of prints in an unfinalized burst, and those origins
     // carry `synthetic` — the one flag that must always reach the UI.
@@ -586,7 +700,9 @@ export function ingestPrint(print: RawPrint): WireFlowEvent[] {
     }
     printSource.set(id, {
       source: print.source,
-      synthetic: print.synthetic === true,
+      // The dataset decides as well as the flag: a simulated print whose
+      // producer forgot `synthetic` must not read as observed.
+      synthetic: print.synthetic === true || isSimulatedSource(print.source),
       iv: print.iv,
       delta: print.delta,
       declaredVenues,
@@ -614,12 +730,135 @@ export function ingestPrint(print: RawPrint): WireFlowEvent[] {
       iso: print.iso,
       receivedAt,
     };
-    out.push(...engine.onTrade(trade));
+    out.push(...S.engine.onTrade(trade));
   }
 
-  notify(out);
-  return out.map(toWireEvent);
+  notify(S, out);
+  return out.map((sig) => toWireEvent(S, sig));
 }
+
+/** See `drainIdle`. */
+function drainIdleOf(S: IngestorState, quietMs: number): WireFlowEvent[] {
+  if (S.lastPrintTs === 0 || S.now() - S.lastPrintTs < quietMs) return [];
+  return flushOf(S);
+}
+
+function flushOf(S: IngestorState): WireFlowEvent[] {
+  const flushed = S.engine.flush();
+  notify(S, flushed);
+  return flushed.map((sig) => toWireEvent(S, sig));
+}
+
+/** See `resetDaily`. */
+function resetDailyOf(S: IngestorState): void {
+  S.engine.resetDaily();
+  S.contractStats.clear();
+  // `printSource` is deliberately NOT cleared: a burst can straddle the reset,
+  // and losing its origins would emit `synthetic: false` for simulated data.
+  // The map is bounded by eviction in `ingestPrint`.
+}
+
+// ─── Instances ──────────────────────────────────────────────────────────────
+
+/**
+ * Everything one ingestion pipeline remembers between prints: the engine with
+ * its NBBO book and open bursts, the per-contract stats the scorer reads, the
+ * origin of every print still inside a burst, and who is told about signals.
+ *
+ * It used to be module state, so there was exactly one pipeline per process.
+ * A research re-run that needed the engine under a different configuration —
+ * H-001-v2 §I's 1 s and 5 s staleness bounds — then had two options, both
+ * wrong: feed the live engine (its NBBO book and repeat counters would absorb
+ * historical prints, and its observers include the recorder, so a replayed
+ * signal would be offered to the track record), or re-implement the seam
+ * beside it, which is a second copy of the six refusals above for nobody to
+ * keep in agreement. An instance gets the same seam, and nothing else.
+ */
+interface IngestorState {
+  readonly engine: FlowEngine;
+  readonly contractStats: Map<string, ContractStats>;
+  readonly printSource: Map<string, PrintOrigin>;
+  seq: number;
+  lastPrintTs: number;
+  readonly observers: SignalObserver[];
+  readonly unreadableExpiries: Record<string, number>;
+  /** The first malformed value seen per source, so the note can name the shape. */
+  readonly unreadableExpirySample: Record<string, string>;
+  /** Prints refused at the seam for a trade time that is not epoch ms, per source. */
+  readonly unreadableTradeTimes: Record<string, number>;
+  readonly unreadableTradeTimeSample: Record<string, string>;
+  /** Prints that passed the seam's checks, per source, with receipt time of the last. */
+  readonly acceptedPrints: Record<string, { count: number; lastAt: number }>;
+  /** Stamps receipt time, a missing trade time, `emittedAt`, and the idle-drain clock. */
+  readonly now: () => number;
+}
+
+export interface IngestorOptions {
+  /** Overrides on the engine's defaults; the live pipeline passes none. */
+  engineConfig?: Partial<FlowEngineConfig>;
+  /**
+   * The wall clock. A replay that must be deterministic passes its own; the
+   * live default reads `Date.now()` at each call, so a test that stubs it
+   * still reaches this instance.
+   */
+  now?: () => number;
+}
+
+export interface Ingestor {
+  ingestPrint(print: RawPrint): WireFlowEvent[];
+  drainIdle(quietMs?: number): WireFlowEvent[];
+  /** Finalize every open burst now, whatever the clock says. The end of a replay. */
+  flush(): WireFlowEvent[];
+  resetDaily(): void;
+  onSignal(fn: SignalObserver): void;
+  clearSignalObservers(): void;
+  unreadableExpiryCounts(): Record<string, { count: number; sample: string }>;
+  unreadableTradeTimeCounts(): Record<string, { count: number; sample: string }>;
+  printActivity(): Record<string, { accepted: number; lastAcceptedAt: string }>;
+  /** The configuration this instance's engine runs under, resolved against the defaults. */
+  readonly config: Readonly<FlowEngineConfig>;
+}
+
+export function createIngestor(opts: IngestorOptions = {}): Ingestor {
+  const now = opts.now ?? (() => Date.now());
+  const contractStats = new Map<string, ContractStats>();
+  const S: IngestorState = {
+    engine: new FlowEngine(opts.engineConfig ?? {}, (sym) => contractStats.get(sym), now),
+    contractStats,
+    printSource: new Map(),
+    seq: 0,
+    lastPrintTs: 0,
+    observers: [],
+    unreadableExpiries: {},
+    unreadableExpirySample: {},
+    unreadableTradeTimes: {},
+    acceptedPrints: {},
+    unreadableTradeTimeSample: {},
+    now,
+  };
+  return {
+    ingestPrint: (print) => ingestInto(S, print),
+    drainIdle: (quietMs = 500) => drainIdleOf(S, quietMs),
+    flush: () => flushOf(S),
+    resetDaily: () => resetDailyOf(S),
+    onSignal: (fn) => { S.observers.push(fn); },
+    clearSignalObservers: () => { S.observers.length = 0; },
+    unreadableExpiryCounts: () => unreadableExpiryCountsOf(S),
+    unreadableTradeTimeCounts: () => unreadableTradeTimeCountsOf(S),
+    printActivity: () => printActivityOf(S),
+    config: Object.freeze({ ...DEFAULT_CONFIG, ...opts.engineConfig }),
+  };
+}
+
+/**
+ * The one live pipeline. Every connector, the recorder and `/api/health` reach
+ * it through the module-level functions below, which is what they always
+ * called — so the live path is unchanged by instances existing at all.
+ */
+const live = createIngestor();
+
+/** Feed one print to the live pipeline. Returns the signals it finalized (often none). */
+export function ingestPrint(print: RawPrint): WireFlowEvent[] { return live.ingestPrint(print); }
 
 /**
  * Drain bursts that have gone quiet. The engine finalizes a burst when a later
@@ -627,24 +866,40 @@ export function ingestPrint(print: RawPrint): WireFlowEvent[] {
  * signal indefinitely. Only drains when the feed has been silent well past the
  * sweep window, so a live cluster is never cut in half.
  */
-export function drainIdle(quietMs = 500): WireFlowEvent[] {
-  if (lastPrintTs === 0 || Date.now() - lastPrintTs < quietMs) return [];
-  const flushed = engine.flush();
-  notify(flushed);
-  return flushed.map(toWireEvent);
-}
+export function drainIdle(quietMs = 500): WireFlowEvent[] { return live.drainIdle(quietMs); }
 
 /**
  * Clear per-session counters. `repeatHits` is scored as "prior signals on the
  * same contract+side *today*", so on a long-lived process it must be reset or
  * every contract drifts toward the maximum repeat component.
  */
-export function resetDaily(): void {
-  engine.resetDaily();
-  contractStats.clear();
-  // `printSource` is deliberately NOT cleared: a burst can straddle the reset,
-  // and losing its origins would emit `synthetic: false` for simulated data.
-  // The map is bounded by eviction in `ingestPrint`.
+export function resetDaily(): void { live.resetDaily(); }
+
+export function onSignal(fn: SignalObserver): void { live.onSignal(fn); }
+
+/** Test seam. */
+export function __clearSignalObservers(): void { live.clearSignalObservers(); }
+
+/**
+ * Per source: how many prints the live pipeline refused, and an example value.
+ *
+ * Read by `getIngestionStatus()` into `sourceNotes`. Exported rather than
+ * folded into a note string here, because formatting a health note is that
+ * module's job and a second copy of the vocabulary is how `sourceNotes` and
+ * `sourceErrors` would start disagreeing.
+ */
+export function unreadableExpiryCounts(): Record<string, { count: number; sample: string }> {
+  return live.unreadableExpiryCounts();
+}
+
+/** Prints the live pipeline refused for an unreadable trade time, per source. */
+export function unreadableTradeTimeCounts(): Record<string, { count: number; sample: string }> {
+  return live.unreadableTradeTimeCounts();
+}
+
+/** Prints the live pipeline accepted, per source, and when the last one arrived. */
+export function printActivity(): Record<string, { accepted: number; lastAcceptedAt: string }> {
+  return live.printActivity();
 }
 
 /**
@@ -658,42 +913,6 @@ export function resetDaily(): void {
  * misleading at once.
  */
 export const UNUSUAL_SCORE = 75;
-
-/**
- * A fired rule, as data. ROADMAP 5.3.
- *
- * Ledger line 98 records the power-alerts page describing a trigger the code
- * did not implement and crediting a model that did not exist. The page's
- * sentence was fixed, but a sentence on a page is still a claim *about* the
- * rule, written somewhere other than where the rule runs. This is the rule
- * reporting itself: name, field, operator, threshold, and the value that
- * crossed it, on the signal it fired for. The frontend renders it rather than
- * describing it, so the description cannot drift from the decision.
- */
-export interface AlertTrigger {
-  rule: 'UNUSUAL_SCORE';
-  field: 'heat_score';
-  op: '>=';
-  threshold: number;
-  /** The value that met the threshold. */
-  value: number;
-  /** One readable line, built from the fields above and nothing else. */
-  text: string;
-}
-
-/** The trigger that fires for a score, or null. The only place `is_unusual` is decided. */
-export function unusualTriggerOf(score: number): AlertTrigger | null {
-  // `!(a >= b)` rather than `a < b`, so a NaN score fires nothing.
-  if (!(score >= UNUSUAL_SCORE)) return null;
-  return {
-    rule: 'UNUSUAL_SCORE',
-    field: 'heat_score',
-    op: '>=',
-    threshold: UNUSUAL_SCORE,
-    value: score,
-    text: `heat_score ${score} >= ${UNUSUAL_SCORE} (UNUSUAL_SCORE)`,
-  };
-}
 
 // ─── Signal → wire ──────────────────────────────────────────────────────────
 
@@ -761,18 +980,17 @@ export function displayRightsOf(sources: string[]): {
   return { datasets: [...seen].sort(), rights_display: weakest };
 }
 
-function toWireEvent(sig: ClassifiedSignal): WireFlowEvent {
+function toWireEvent(S: IngestorState, sig: ClassifiedSignal): WireFlowEvent {
   const dominant = [...sig.legs].sort((a, b) => b.totalPremium - a.totalPremium)[0];
   const leg = dominant ?? sig.legs[0]!;
-  const stats = contractStats.get(leg.contract.symbol);
+  const stats = S.contractStats.get(leg.contract.symbol);
   // `?? 0` here put a spot price of zero on the wire — and fed `moneynessOf`,
   // which then classified the strike against it.
   const spot = stats?.underlyingPrice ?? null;
 
-  const origins = sig.printIds.map((id) => printSource.get(id)).filter(Boolean);
-  const { source, sources, synthetic } = originOf(sig);
+  const origins = sig.printIds.map((id) => S.printSource.get(id)).filter(Boolean);
+  const { source, sources, synthetic } = originOf(S, sig);
   const rights = displayRightsOf(sources);
-  const trigger = unusualTriggerOf(sig.score);
   const iv = origins.find((o) => o?.iv !== undefined)?.iv ?? null;
   const delta = origins.find((o) => o?.delta !== undefined)?.delta ?? null;
 
@@ -803,8 +1021,8 @@ function toWireEvent(sig: ClassifiedSignal): WireFlowEvent {
     total_premium: Math.round(sig.totalPremium),
     heat_score: sig.score,
     sentiment: sentimentOf(sig.side, leg.contract.right),
-    is_unusual: trigger !== null,
-    alert_trigger: trigger,
+    is_unusual: sig.score >= UNUSUAL_SCORE,
+    unusual_threshold: UNUSUAL_SCORE,
     exchange_count: exchanges.size,
     /**
      * Every venue named by the contributing records, and whether the size at

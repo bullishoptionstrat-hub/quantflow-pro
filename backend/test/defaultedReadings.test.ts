@@ -98,12 +98,6 @@ const NOT_A_READING: Array<{ pattern: RegExp; kind: string }> = [
       'configuration — a variable this deployment did not set. The fallback ' +
       'is the documented default, not a claim about the market.',
   },
-  {
-    pattern: /\breq\.query\b/,
-    kind:
-      'a request parameter the caller omitted. The route chooses a page size; ' +
-      'no source failed to report one.',
-  },
 ];
 
 const exemption = (operand: string) =>
@@ -115,12 +109,16 @@ const exemption = (operand: string) =>
  * raw source line, which reformatting does.
  */
 const LEDGER: Record<string, string> = {
+  'research/sensitivityGrid.ts: metric[o.state] ?? 0':
+    'A tally of outcome states in one grid cell: a state not yet seen in the cell has been counted zero times, which is the truth.',
+  'research/setupReplay.ts: byTerminal[t] ?? 0':
+    'A tally key seen for the first time starts its count at zero; the key exists only because an idea reached that terminal state, so no absent reading is filled.',
+  'research/setupReplay.ts: byBlocked[reason.code] ?? 0':
+    'A tally key seen for the first time starts its count at zero; the key exists only because a BLOCKED idea named that reason, so no absent reading is filled.',
+  'research/structureReplay.ts: byKind[e.kind] ?? 0':
+    'A tally key seen for the first time starts its count at zero; the key exists only because the engine published an event of that kind, so no absent reading is filled.',
   // ── Guarded: the zero is read back and rejected within a few lines, so it
   // is a way of spelling "skip", not a value that reaches anyone.
-  'ingestion/connectors/cboeOptions.ts: numeric(d.close) ?? 0':
-    'Spot for the chain, gated on `if (!(spot > 0)) return null` on the next ' +
-    'line. Every GEX figure is scaled by spot squared, so a snapshot without ' +
-    'one is refused rather than partially published.',
   'ingestion/connectors/cboeOptions.ts: rawOi ?? 0':
     'The GEX aggregation needs a number it can multiply and gates on ' +
     '`oi > 0 && gamma !== 0`. The unusual-activity list, which *publishes* ' +
@@ -154,13 +152,35 @@ const LEDGER: Record<string, string> = {
     'or the difference is wrong rather than merely unknown — real = recorded ' +
     '- synthetic, and defaulting one operand but not the other would report ' +
     'every recorded signal as real.',
-  'ingestion/index.ts: unparsedFrames[source] ?? 0':
+  'ingestion/frameHealth.ts: unparsedFrames[source] ?? 0':
     'Initialising a counter on first increment. Counting from zero is what a ' +
     'counter does.',
+  'persistence/recorder.ts: this.stats.heldBySource[s] ?? 0':
+    'The unparsedFrames counter rule: signals held from the record per source ' +
+    'while it awaits live validation, initialised on first increment.',
+  'ingestion/index.ts: tradierRefusals[out.refused] ?? 0':
+    'The unparsedFrames counter rule: Tradier timesales refused (cancel, ' +
+    'correction, unsubscribed, malformed), initialised on first increment by ' +
+    'the module that owns it.',
+  'ingestion/index.ts: tradierRefusals[k] ?? 0':
+    'Reading that same owned counter to decide whether a refusal kind has ' +
+    'occurred. Absent means none were refused, which is what zero says.',
   'ingestion/flowEngineAdapter.ts: unreadableExpiries[source] ?? 0':
     'The same counter on the same rule, for prints refused at the seam for an ' +
     'unreadable expiry. This module owns and increments it, so absent really ' +
     'does mean none have been refused — it is not a reading a vendor omitted.',
+  'ingestion/flowEngineAdapter.ts: S.unreadableTradeTimes[source] ?? 0':
+    'The same owned counter again, for prints refused at the seam for a trade ' +
+    'time that is not epoch milliseconds. This module increments it, so absent ' +
+    'means none have been refused; no vendor reading is defaulted here.',
+  'research/h001Analysis.ts: tally[why] ?? 0':
+    'A tally the composer owns, initialised on its first increment: how many ' +
+    'signals the as-known study admitted for one reason. An absent key means ' +
+    'none were — it counts rows this module just read, and is never a reading.',
+  'research/replaySeam.ts: out.quoteStatus[q.status] ?? 0':
+    'A tally the replay owns, initialised on its first increment: how many ' +
+    'admitted trades resolved their causal quote each way. An absent status ' +
+    'means none did; it counts this function\'s own decisions, never a reading.',
   'ingestion/index.ts: a.ts ?? 0':
     'A sort comparator over seeded prints, giving an undefined timestamp a ' +
     'stable position rather than NaN. Nothing is published from it.',
@@ -330,12 +350,15 @@ test('an exemption does not exempt a vendor reading', () => {
       `${operand} would be waved through by a shape exemption`);
   }
 
-  // And the two that are exempt, in the forms they actually appear in — both
+  // And the one that is exempt, in the forms it actually appears in —
   // wrapped in a parse, which is why the patterns look for the source of the
   // value and not for the whole expression.
   assert.ok(exemption('Number(process.env.PORT)'));
   assert.ok(exemption("parseInt(process.env.TRUST_PROXY_HOPS || '1', 10)"));
-  assert.ok(exemption('parseFloat(req.query.minPremium as string)'));
+  // `req.query` was exempt too, until `routes/queryParams.ts` took every
+  // route's defaults out of `|| <number>` form; nothing matched it any more,
+  // so it was deleted as the load-bearing test below asks.
+  assert.equal(exemption('parseFloat(req.query.minPremium as string)'), undefined);
 });
 
 test('the scanner recognises the forms this audit actually found', () => {

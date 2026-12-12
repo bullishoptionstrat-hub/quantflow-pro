@@ -1,0 +1,14 @@
+{
+  "WCESTUS1": {"response":{"total":2,"dateFormat":"YYYY-MM-DD","frequency":"weekly","data":[
+    {"period":"2026-11-27","duoarea":"NUS","area-name":"U.S.","product":"EPC0","product-name":"Crude Oil","process":"SAX","process-name":"Ending Stocks Excluding SPR","series":"WCESTUS1","series-description":"U.S. Ending Stocks excluding SPR of Crude Oil (Thousand Barrels)","value":"423412","units":"MBBL"},
+    {"period":"2026-11-20","duoarea":"NUS","area-name":"U.S.","product":"EPC0","product-name":"Crude Oil","process":"SAX","process-name":"Ending Stocks Excluding SPR","series":"WCESTUS1","series-description":"U.S. Ending Stocks excluding SPR of Crude Oil (Thousand Barrels)","value":"426151","units":"MBBL"}]}},
+  "RWTC": {"response":{"total":2,"frequency":"daily","data":[
+    {"period":"2026-12-01","series":"RWTC","series-description":"Cushing, OK WTI Spot Price FOB (Dollars per Barrel)","value":68.42,"units":"$/BBL"},
+    {"period":"2026-11-30","series":"RWTC","series-description":"Cushing, OK WTI Spot Price FOB (Dollars per Barrel)","value":67.9,"units":"$/BBL"}]}},
+  "RBRTE": {"response":{"total":2,"frequency":"daily","data":[
+    {"period":"2026-12-01","series":"RBRTE","value":72.15,"units":"$/BBL"},
+    {"period":"2026-11-30","series":"RBRTE","value":null,"units":"$/BBL"}]}},
+  "RNGWHHD": {"response":{"total":2,"frequency":"daily","data":[
+    {"period":"2026-12-01","series":"RNGWHHD","value":"3.41","units":"$/MMBTU"},
+    {"period":"2026-11-30","series":"RNGWHHD","value":"3.28","units":"$/MMBTU"}]}}
+}

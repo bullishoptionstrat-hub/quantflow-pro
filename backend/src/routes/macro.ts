@@ -8,6 +8,7 @@ import { getStooqQuotes, type StooqQuote } from '../ingestion/connectors/stooq';
 // second spot source existed, the merge function existed, and the route that
 // serves the tape read past both of them.
 import { getSpotQuotes } from '../ingestion/index';
+import { getTreasuryDebt, getCotReports, getEiaReadings } from '../ingestion/index';
 
 const router = Router();
 
@@ -115,6 +116,31 @@ router.get('/crypto', (_req, res) => {
 router.get('/quotes', (_req, res) => {
   const quotes = Array.from(getSpotQuotes().values());
   res.json({ quotes });
+});
+
+// GET /api/macro/treasury — Debt to the Penny (U.S. Treasury FiscalData).
+// `debt: null` until a readable row arrives; never a zero debt.
+router.get('/treasury', (_req, res) => {
+  res.json({ debt: getTreasuryDebt(), source: 'U.S. Treasury FiscalData' });
+});
+
+// GET /api/macro/eia — EIA crude stocks, WTI, Brent and Henry Hub. A series
+// EIA has not answered for is absent from `readings`, never a zero.
+router.get('/eia', (_req, res) => {
+  res.json({
+    readings: getEiaReadings(),
+    source: 'U.S. Energy Information Administration',
+    note: 'period is the week or day the value is for, the vendor\'s own field.',
+  });
+});
+
+// GET /api/macro/cot — CFTC Traders in Financial Futures, latest per market.
+router.get('/cot', (_req, res) => {
+  res.json({
+    reports: getCotReports(),
+    source: 'CFTC Commitments of Traders',
+    note: 'Weekly. reportDate is the Tuesday the positions are as of, not the release day.',
+  });
 });
 
 export default router;

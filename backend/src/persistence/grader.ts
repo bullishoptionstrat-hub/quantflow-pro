@@ -27,6 +27,7 @@
  * never dropped: dropping the hard cases is how a hit rate drifts upward
  * without anyone editing a number.
  */
+import { trackWrite } from '../lifecycle';
 import { impliedDirectionOf } from '../flow-engine/outcome/types';
 import { GRADED_HORIZONS, HORIZON_NOMINAL_MS } from './types';
 import type { ImpliedDirection } from '../flow-engine/outcome/types';
@@ -199,6 +200,11 @@ export interface RecoveryReport {
   /** Of those resumed, how many recovered a usable entry mark. */
   withEntryMark: number;
   failed: number;
+  /**
+   * Signals whose stored entry mark could not be read. Each was either resumed
+   * from an outcome row's mark or, with none, left for the next boot.
+   */
+  entryMarkReadFailures: number;
 }
 
 /**
@@ -216,7 +222,7 @@ export function recoverEntryMark(
   rightsFor: (markSource: string) => string | undefined,
 ): Mark | undefined {
   for (const o of outs) {
-    if (o.entryMark === undefined || !(o.entryMark > 0)) continue;
+    if (o.entryMark === undefined || !Number.isFinite(o.entryMark) || !(o.entryMark > 0)) continue;
     if (!o.entryMarkSource) continue;
     if (o.entryMarkAt === undefined || !Number.isFinite(o.entryMarkAt) || o.entryMarkAt <= 0) {
       continue;
@@ -271,6 +277,37 @@ export interface GraderStats {
   writeFailures: number;
   /** Checkpoints currently awaiting a retry after a failed write. */
   writeRetrying: number;
+  /**
+   * Entry marks written to durable storage when taken, and writes that
+   * failed. A failure here is not lost data yet — the mark is still held in
+   * memory and reaches the first outcome row — but it is exactly the case a
+   * restart before that row would lose, so it is counted where it is visible.
+   */
+  entryMarksPersisted: number;
+  entryMarkWriteFailures: number;
+  /**
+   * Failed writes whose row turned out to be in the store anyway.
+   *
+   * A write can reach the database and still fail from here: the response is
+   * lost to a timeout or a reset after the commit. The horizon used to stay
+   * pending, and every retry was then refused by the one-live-outcome rule,
+   * so a checkpoint that had been recorded read as a permanent write failure
+   * and was retried for the life of the process. After a failure the grader
+   * now asks the store, by the same rule `recover()` uses: a row for that
+   * horizon means it is done.
+   */
+  writesReconciled: number;
+  /**
+   * Timer ticks that found the previous tick still running and did nothing.
+   *
+   * `tick()` runs on a 60s timer and awaits each write, so a slow store can
+   * make one tick outlast the interval. Two ticks would then grade the same
+   * due horizon twice, at two instants with two exit marks, and the store
+   * would keep whichever insert arrived first.
+   */
+  ticksSkippedInFlight: number;
+  /** When the tick now running started; absent while none is. */
+  tickInFlightSince?: number;
   lastTickAt?: number;
   lastError?: string;
 }
@@ -280,8 +317,13 @@ export class SignalGrader {
   private readonly cfg: GraderConfig;
   private stats: GraderStats = {
     tracked: 0, graded: 0, ungraded: 0, positive: 0, negative: 0, flat: 0,
-    writeFailures: 0, writeRetrying: 0,
+    writeFailures: 0, writeRetrying: 0, entryMarksPersisted: 0, entryMarkWriteFailures: 0,
+    writesReconciled: 0, ticksSkippedInFlight: 0,
   };
+  /** The tick in progress, if any. One at a time; see `ticksSkippedInFlight`. */
+  private inFlight: Promise<number> | null = null;
+  /** Entry-mark writes in flight. `settle()` awaits them; nothing else waits on them. */
+  private readonly entryWrites = new Set<Promise<void>>();
 
   constructor(
     private readonly store: SignalStore,
@@ -389,6 +431,9 @@ export class SignalGrader {
     );
     if (remaining.size === 0) return;
 
+    // Taken once, here; why each path takes it the way it does is on the field.
+    const entryMark = resumed ? resumed.entryMark : this.spot(rec.underlying);
+
     this.pending.set(rec.signalKey, {
       signalKey: rec.signalKey,
       underlying: rec.underlying,
@@ -406,9 +451,36 @@ export class SignalGrader {
       // was actually observed and persisted at the time; when none was, it
       // carries none and grades UNGRADED with the reason. Inventing one here
       // would turn a lost checkpoint into a confident, wrong measurement.
-      entryMark: resumed ? resumed.entryMark : this.spot(rec.underlying),
+      entryMark,
       remaining,
     });
+    // Persist the entry the moment it is taken. It used to reach storage only
+    // with the first outcome row, fifteen minutes later, so a process that
+    // stopped in between — a sleep, a deploy, a crash — took it with it and
+    // recovery could only grade UNGRADED. A resumed signal's mark came from
+    // storage already, so it is not written again.
+    if (!resumed && entryMark) this.persistEntry(rec.signalKey, entryMark);
+  }
+
+  /** Await every in-flight entry-mark write. For shutdown and for tests. */
+  async settle(): Promise<void> {
+    await Promise.all([...this.entryWrites]);
+  }
+
+  private persistEntry(signalKey: string, m: Mark): void {
+    const p = this.store
+      .writeEntryMark({ signalKey, price: m.price, source: m.source, asOf: m.asOf })
+      .then(() => { this.stats.entryMarksPersisted++; })
+      .catch((err) => {
+        this.stats.entryMarkWriteFailures++;
+        this.stats.lastError = err instanceof Error ? err.message : String(err);
+      })
+      .finally(() => { this.entryWrites.delete(p); });
+    this.entryWrites.add(p);
+    // Shutdown waits on tracked writes. This one starts after the recorder's
+    // tracked promise has resolved, so untracked it would be cut off by a
+    // SIGTERM that lands just after a signal is recorded.
+    trackWrite(p);
   }
 
   /**
@@ -440,6 +512,7 @@ export class SignalGrader {
   ): Promise<RecoveryReport> {
     const report: RecoveryReport = {
       examined: 0, resumed: 0, alreadyComplete: 0, withEntryMark: 0, failed: 0,
+      entryMarkReadFailures: 0,
     };
 
     // The window: how far back a checkpoint can be and still be worth
@@ -468,7 +541,30 @@ export class SignalGrader {
         const remaining = GRADED_HORIZONS.filter((h) => !done.has(h));
         if (remaining.length === 0) { report.alreadyComplete++; continue; }
 
-        const entryMark = recoverEntryMark(outs, rightsFor);
+        // The mark persisted when it was taken comes first; an outcome row's
+        // copy is the fallback for signals registered before that table
+        // existed. Either way it is a mark observed at the time, never one
+        // taken now.
+        //
+        // A failed read is not "no mark". If the outcome rows carry one, that
+        // mark was also observed at the time, so the signal resumes from it.
+        // If they do not, the read failure is thrown on, so the signal stays
+        // pending for the next boot instead of grading UNGRADED for good over
+        // what may be a brief outage. Before this, any read error took the
+        // second path even when an outcome row held the mark; with the
+        // `signal_entry_marks` migration unapplied that was every signal.
+        let stored: Awaited<ReturnType<SignalStore['getEntryMark']>>;
+        try {
+          stored = await this.store.getEntryMark(rec.signalKey);
+        } catch (err) {
+          report.entryMarkReadFailures++;
+          if (!recoverEntryMark(outs, rightsFor)) throw err;
+          this.stats.lastError = err instanceof Error ? err.message : String(err);
+          stored = undefined;
+        }
+        const entryMark = (stored && recoverEntryMark([{
+          entryMark: stored.price, entryMarkSource: stored.source, entryMarkAt: stored.asOf,
+        }], rightsFor)) ?? recoverEntryMark(outs, rightsFor);
         if (entryMark) report.withEntryMark++;
         this.register(rec, { remaining, entryMark });
         report.resumed++;
@@ -485,7 +581,22 @@ export class SignalGrader {
    * Returns the number of outcomes written.
    */
   async tick(): Promise<number> {
-    const now = this.now();
+    if (this.inFlight) {
+      this.stats.ticksSkippedInFlight++;
+      return 0;
+    }
+    const started = this.now();
+    this.stats.tickInFlightSince = started;
+    this.inFlight = this.runTick(started);
+    try {
+      return await this.inFlight;
+    } finally {
+      this.inFlight = null;
+      delete this.stats.tickInFlightSince;
+    }
+  }
+
+  private async runTick(now: number): Promise<number> {
     this.stats.lastTickAt = now;
     let written = 0;
 
@@ -538,6 +649,11 @@ export class SignalGrader {
           // way to lose a checkpoint silently, and `recover()` already bounds
           // the set to what the *store* still reports ungraded, so a restart
           // re-derives this from durable state rather than from this map.
+          if (await this.landedAnyway(p.signalKey, horizon)) {
+            this.stats.writesReconciled++;
+            p.remaining.delete(horizon);
+            continue;
+          }
           this.logWriteFailure(p.signalKey, horizon);
           continue;
         }
@@ -546,6 +662,22 @@ export class SignalGrader {
       if (p.remaining.size === 0) this.pending.delete(p.signalKey);
     }
     return written;
+  }
+
+  /**
+   * Whether the store already holds a row for this checkpoint.
+   *
+   * Asked only after a write fails. A lookup that fails too answers no, so
+   * the horizon stays pending: an unanswered question is not evidence the row
+   * exists, and dropping the checkpoint on that basis would lose it.
+   */
+  private async landedAnyway(signalKey: string, horizon: OutcomeHorizon): Promise<boolean> {
+    try {
+      const outs = await this.store.listOutcomes(signalKey);
+      return outs.some((o) => o.horizon === horizon);
+    } catch {
+      return false;
+    }
   }
 
   private grade(

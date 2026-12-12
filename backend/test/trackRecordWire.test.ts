@@ -179,9 +179,12 @@ test('the flow wire carries its own provenance (F-16)', () => {
 
 test('the CSV export carries the lineage too, and the axis is named', () => {
   const csv = readFileSync(
-    join(__dirname, '..', '..', 'frontend', 'components', 'flow', 'FlowFeed.tsx'),
+    join(__dirname, '..', '..', 'frontend', 'lib', 'flowCsv.ts'),
     'utf8',
   );
+  assert.match(readFileSync(
+    join(__dirname, '..', '..', 'frontend', 'components', 'flow', 'FlowFeed.tsx'), 'utf8',
+  ), /flowCsv\(/, 'the feed exports through lib/flowCsv.ts');
   assert.match(csv, /Datasets,RightsDisplay/,
     'the export header names both provenance columns');
   assert.match(csv, /e\.datasets/, 'and the rows actually read them');
@@ -285,7 +288,7 @@ test('the wire event is actually populated from displayRightsOf', () => {
   const src = readFileSync(
     join(__dirname, '..', 'src', 'ingestion', 'flowEngineAdapter.ts'), 'utf8',
   );
-  const body = /function toWireEvent\([\s\S]*?\n\}/.exec(src);
+  const body = /function toWireEvent\(S: IngestorState, [\s\S]*?\n\}/.exec(src);
   assert.ok(body, 'toWireEvent is still a function by that name');
 
   assert.match(body[0], /const rights = displayRightsOf\(sources\)/,
@@ -295,6 +298,6 @@ test('the wire event is actually populated from displayRightsOf', () => {
   assert.match(body[0], /rights_display: rights\.rights_display/, '');
 
   // `sources`, plural — the whole cluster, not whichever print landed first.
-  assert.match(body[0], /const \{ source, sources, synthetic \} = originOf\(sig\)/,
+  assert.match(body[0], /const \{ source, sources, synthetic \} = originOf\(S, sig\)/,
     'the lineage is resolved over every contributing source');
 });

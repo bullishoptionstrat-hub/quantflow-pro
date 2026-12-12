@@ -1,0 +1,15 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+.preview
+test
+test-pg
+tools
+coverage
+*.log
+*.zip
+Dockerfile
+.dockerignore
+fly.toml
