@@ -119,6 +119,14 @@ services:
       - key: FIRECRAWL_API_KEY
         sync: false
 
+      # ── TradingView webhook ─────────────────────────────────────────────
+      # Shared secret a TradingView alert sends in its JSON body ("secret").
+      # Unset, or under 24 characters, the webhook answers 503 and stays off.
+      # A secret: set it here or with `fly secrets set`, never in fly.toml [env].
+      # See backend/src/routes/tradingview.ts.
+      - key: TRADINGVIEW_WEBHOOK_SECRET
+        sync: false
+
       # ── Demo mode ───────────────────────────────────────────────────────
       # Off unless set to exactly "1", and the frontend must set
       # NEXT_PUBLIC_DEMO_MODE=1 independently. Declared so the switch is

@@ -698,6 +698,13 @@ export type TicketOrigin =
     actionableAt: number
   }
   | {
+    /** A TradingView alert received by the webhook (`lib/tvAlert.ts`). Its prices are the alert's. */
+    kind: 'TRADINGVIEW_ALERT'
+    alertId: string
+    adapterVersion: string
+    receivedAt: number
+  }
+  | {
     /** A paper fill from the event-driven backtester (`lib/backtestImport.ts`). */
     kind: 'BACKTEST'
     ideaId: string

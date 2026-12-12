@@ -10,6 +10,8 @@ import { planContextFor, planDateFrom } from '@/lib/dailyPlan'
 import { usePlans } from '@/lib/dailyPlanStore'
 import { Panel } from '@/components/hud/Panel'
 import { parseIdeaLink, prefillNote, type IdeaPrefill } from '@/lib/replayIdea'
+import { isTvPrefill, parseTvLink, tvPrefillNote } from '@/lib/tvAlert'
+import TvAlertsPanel from '@/components/ticket/TvAlertsPanel'
 import { PlanContextPanel } from '@/components/ticket/PlanContextPanel'
 import { TICKET_STATE_STYLE } from '@/components/ticket/stateStyle'
 import { GexContextPanel } from '@/components/ticket/GexContextPanel'
@@ -102,11 +104,15 @@ export default function TicketPage() {
   const [structureError, setStructureError] = useState<string | null>(null)
   const [idea, setIdea] = useState<IdeaPrefill | { error: string } | null>(null)
 
-  // A replay idea link fills only fields that are still empty, once, on load.
-  // It answers no gate; see lib/replayIdea.ts.
+  // A replay idea link, or a TradingView alert link, fills only fields that are
+  // still empty, once, on load. Both answer no gate; see lib/replayIdea.ts and
+  // lib/tvAlert.ts.
   useEffect(() => {
-    let parsed: ReturnType<typeof parseIdeaLink> = null
-    try { parsed = parseIdeaLink(new URLSearchParams(window.location.search)) } catch { parsed = null }
+    let parsed: IdeaPrefill | { error: string } | null = null
+    try {
+      const q = new URLSearchParams(window.location.search)
+      parsed = parseIdeaLink(q) ?? parseTvLink(q)
+    } catch { parsed = null }
     setIdea(parsed)
     if (!parsed || 'error' in parsed) return
     const p = parsed
@@ -118,7 +124,9 @@ export default function TicketPage() {
     setTargets((ts) => (ts.every((t) => t.price.trim() === '') ? [{ price: String(p.target), share: '100', kind: '' }] : ts))
   }, [])
   const origin: TicketOrigin | null = idea && !('error' in idea) && setupId.trim() === idea.ideaId
-    ? { kind: 'REPLAY_IDEA', ideaId: idea.ideaId, setup: idea.setup, setupMethodVersion: idea.setupMethodVersion, actionableAt: idea.actionableAt }
+    ? (isTvPrefill(idea)
+      ? { kind: 'TRADINGVIEW_ALERT', alertId: idea.ideaId, adapterVersion: idea.setupMethodVersion, receivedAt: idea.receivedAt }
+      : { kind: 'REPLAY_IDEA', ideaId: idea.ideaId, setup: idea.setup, setupMethodVersion: idea.setupMethodVersion, actionableAt: idea.actionableAt })
     : null
 
   const { panel } = useMarketSession()
@@ -223,7 +231,7 @@ export default function TicketPage() {
 
       {idea && (
         <p data-testid="idea-prefill" style={{ fontSize: 12, color: 'error' in idea ? 'var(--warn)' : 'var(--text-muted)', marginBottom: 12 }}>
-          {'error' in idea ? idea.error : prefillNote(idea)}
+          {'error' in idea ? idea.error : isTvPrefill(idea) ? tvPrefillNote(idea) : prefillNote(idea)}
         </p>
       )}
       <Panel title="Verdict" code="BROWSER CALC" aria-live="polite">
@@ -496,6 +504,8 @@ export default function TicketPage() {
         <textarea data-testid="ticket-json" aria-label="Ticket record (JSON)" readOnly value={record} rows={10}
           style={{ ...INPUT, fontSize: 11, color: 'var(--text-secondary)', resize: 'vertical' }} />
       </Panel>
+
+      <TvAlertsPanel />
 
       <Panel title="Pre-entry snapshot" code="BROWSER CALC">
         <pre data-testid="ticket-summary" aria-label="Ticket summary, plain text"

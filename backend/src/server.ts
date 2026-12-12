@@ -51,6 +51,7 @@ import backtestRouter from './routes/backtest';
 import macroRouter from './routes/macro';
 import sentimentRouter from './routes/sentiment';
 import setupsRouter from './routes/setups';
+import tradingviewRouter from './routes/tradingview';
 import { rateLimiter } from './middleware/rateLimiter';
 import { makeShutdown, drainWrites } from './lifecycle';
 import {
@@ -88,6 +89,10 @@ app.use(cors({ origin: CORS_ORIGINS, credentials: true }));
 // global parser so an unauthenticated body is never parsed, with its own body
 // cap (inside the router) and its own rate bucket.
 app.use('/api/setups', rateLimiter(10, 60_000, 'setups'), requireAuth, setupsRouter);
+// The TradingView webhook authenticates by a shared secret in the body, not a
+// session (TradingView cannot send one). It parses its own 16 KB body, checks
+// the secret before reading anything else, and has its own rate bucket.
+app.use('/api/webhooks/tradingview', rateLimiter(30, 60_000, 'tradingview'), tradingviewRouter);
 app.use(express.json({ limit: '1mb' }));
 app.use(rateLimiter(200, 60_000));
 
