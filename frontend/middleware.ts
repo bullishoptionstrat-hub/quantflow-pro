@@ -85,6 +85,7 @@ export const config = {
     '/journal/:path*',
     '/ledger/:path*',
     '/macro/:path*',
+    '/morning/:path*',
     '/news/:path*',
     '/optimizer/:path*',
     '/power-alerts/:path*',

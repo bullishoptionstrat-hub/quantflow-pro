@@ -30,6 +30,8 @@ export const NAV: readonly NavItem[] = [
   // "Options Flow", not "Live Flow": the tape is whatever the backend sends,
   // and on a keyless deployment that is simulated. Each row says whether it
   // was observed or constructed; the menu entry should not say it for them.
+  // The once-a-day screen: overnight flow, today's GEX profile, the track record.
+  { href: '/morning',      icon: '☀',  label: 'Morning',          badge: 'NEW', group: 'flow', key: 'k' },
   { href: '/flow',         icon: '⚡', label: 'Options Flow',     badge: null,  group: 'flow',      short: 'Flow', key: 'f' },
   { href: '/dark-pool',    icon: '🌑', label: 'Dark Pool',        badge: null,  group: 'flow', key: 'o' },
   { href: '/power-alerts', icon: '🔥', label: 'Power Alerts',     badge: null,  group: 'flow',      short: 'Alerts', key: 'a' },
