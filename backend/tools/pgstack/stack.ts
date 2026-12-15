@@ -36,6 +36,8 @@ export interface Stack {
   url: string;
   serviceKey: string;
   anonKey: string;
+  /** A signed-in user's access token: role `authenticated`, `sub` the user id, so `auth.uid()` answers it. */
+  userKey(sub: string): string;
   /** Run SQL directly, as the cluster's superuser. */
   psql(sql: string): string;
   stop(): Promise<void>;
@@ -214,6 +216,7 @@ export async function startStack(): Promise<Stack> {
     url: `http://127.0.0.1:${proxyPort}`,
     serviceKey: key('service_role'),
     anonKey: key('anon'),
+    userKey: (sub: string) => signJwt({ iss: 'supabase', role: 'authenticated', sub, iat: issued, exp: issued + 3600 }, secret),
     psql,
     stop,
   };
