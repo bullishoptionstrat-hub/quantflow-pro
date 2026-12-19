@@ -10,6 +10,8 @@ import { planContextFor, planDateFrom } from '@/lib/dailyPlan'
 import { usePlans } from '@/lib/dailyPlanStore'
 import { Panel } from '@/components/hud/Panel'
 import { parseIdeaLink, prefillNote, type IdeaPrefill } from '@/lib/replayIdea'
+import { tvPrefillNote, type TvPrefill } from '@/lib/tradingviewIdea'
+import { TradingViewAlertsPanel } from '@/components/ticket/TradingViewAlertsPanel'
 import { PlanContextPanel } from '@/components/ticket/PlanContextPanel'
 import { TICKET_STATE_STYLE } from '@/components/ticket/stateStyle'
 import { GexContextPanel } from '@/components/ticket/GexContextPanel'
@@ -117,9 +119,24 @@ export default function TicketPage() {
     setStop((v) => (v.trim() === '' ? String(p.stop) : v))
     setTargets((ts) => (ts.every((t) => t.price.trim() === '') ? [{ price: String(p.target), share: '100', kind: '' }] : ts))
   }, [])
+  // A received TradingView alert fills the same way: empty fields only, values
+  // the alert sent only. It answers no gate; see lib/tradingviewIdea.ts.
+  const [tv, setTv] = useState<TvPrefill | null>(null)
+  const applyTv = (p: TvPrefill) => {
+    setTv(p)
+    setSymbol((v) => (v === '' && p.symbol !== '' ? p.symbol : v))
+    setSide((v) => v ?? p.side)
+    setSetupId((v) => (v.trim() === '' ? p.setupId : v))
+    if (p.entry !== null) setEntry((v) => (v.trim() === '' ? String(p.entry) : v))
+    if (p.stop !== null) setStop((v) => (v.trim() === '' ? String(p.stop) : v))
+    if (p.target !== null) setTargets((ts) => (ts.every((t) => t.price.trim() === '') ? [{ price: String(p.target), share: '100', kind: '' }] : ts))
+  }
+  // The origin is an annotation on the record. No gate reads it.
   const origin: TicketOrigin | null = idea && !('error' in idea) && setupId.trim() === idea.ideaId
     ? { kind: 'REPLAY_IDEA', ideaId: idea.ideaId, setup: idea.setup, setupMethodVersion: idea.setupMethodVersion, actionableAt: idea.actionableAt }
-    : null
+    : tv && setupId.trim() === tv.setupId
+      ? { kind: 'TRADINGVIEW_ALERT', adapter: 'tradingview/v1', contentHash: tv.contentHash, alertId: tv.alertId, receivedAt: tv.receivedAt }
+      : null
 
   const { panel } = useMarketSession()
   const clock = panel.status === 'ok' ? panel.data : null
@@ -226,6 +243,10 @@ export default function TicketPage() {
           {'error' in idea ? idea.error : prefillNote(idea)}
         </p>
       )}
+      {tv && (
+        <p data-testid="tv-prefill" style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>{tvPrefillNote(tv)}</p>
+      )}
+      <TradingViewAlertsPanel onLoad={applyTv} />
       <Panel title="Verdict" code="BROWSER CALC" aria-live="polite">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
           <span data-testid="ticket-state" style={{ color: style.color, background: style.bg, fontWeight: 800, fontSize: 13, padding: '4px 12px', borderRadius: 4, fontFamily: MONO }}>

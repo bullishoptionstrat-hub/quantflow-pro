@@ -35,6 +35,11 @@ services:
       # session. An entry never outlives the token's own `exp`.
       - key: AUTH_CACHE_TTL_SECONDS
         value: "30"
+      # Shared secret a TradingView alert carries in its JSON body as `secret`
+      # (TradingView cannot send headers). Unset: POST /api/webhook/tradingview
+      # answers 503. At least 16 characters. A secret, so never in fly.toml [env].
+      - key: TRADINGVIEW_WEBHOOK_SECRET
+        sync: false
       - key: TRADIER_TOKEN
         sync: false
       # Which option contracts the Tradier stream subscribes to. The record
