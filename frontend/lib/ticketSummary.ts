@@ -20,6 +20,7 @@ function n(v: number | null | undefined, digits = 2): string {
 function originLine(o: TicketRecord['origin']): string {
   if (o === null) return 'origin: typed by hand'
   if (o.kind === 'BACKTEST') return `origin: backtest paper fill ${o.ideaId} (${o.engineVersion}, ${o.fillRule}, config ${o.configHash.slice(0, 12)}, ${o.setupMethodVersion})`
+  if (o.kind === 'TRADINGVIEW_ALERT') return `origin: TradingView alert ${o.contentHash.slice(0, 16)}${o.alertId ? ` (${o.alertId})` : ''} (${o.adapter}); not an order, answers no gate`
   return `origin: replay idea ${o.ideaId} (${o.setup}, ${o.setupMethodVersion})`
 }
 

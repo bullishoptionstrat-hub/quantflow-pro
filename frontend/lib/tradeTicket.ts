@@ -707,6 +707,14 @@ export type TicketOrigin =
     fillRule: string
     engineVersion: string
   }
+  | {
+    /** An alert received by the TradingView webhook (`lib/tradingviewIdea.ts`). */
+    kind: 'TRADINGVIEW_ALERT'
+    adapter: string
+    contentHash: string
+    alertId: string | null
+    receivedAt: number
+  }
 
 export function ticketRecord(input: TicketInput, result: TicketResult, createdAt: string, specStatus: string, origin: TicketOrigin | null = null) {
   const s = result.sizing
