@@ -9,13 +9,25 @@ import { numeric } from '../optionalNumber';
 import { singleFlight } from '../singleFlight';
 
 export interface CBOEData {
-  vix: number;
-  vix9d: number;
-  vix3m: number;
-  vix6m: number;
-  vix1y: number;
+  /**
+   * The VIX term structure, or `null` per tenor when Cboe did not answer.
+   *
+   * These were `number`, and a tenor that failed was written as 0. The boot
+   * log then printed `VIX: 0.00` beside a put/call line that honestly said
+   * `unavailable (HTTP 403 …)`, and `/api/macro/vix` published `vix: 0` — a
+   * volatility index of zero, which no market has ever had, stated as a
+   * reading. The put/call block was made nullable for exactly this; the VIX
+   * half of the same object kept the old defect.
+   */
+  vix: number | null;
+  vix9d: number | null;
+  vix3m: number | null;
+  vix6m: number | null;
+  vix1y: number | null;
   /** Nasdaq-100 volatility. Cboe publishes it; the Yahoo path never fetched it. */
-  vxn: number;
+  vxn: number | null;
+  /** Why one or more tenors are null, naming each. Absent when all six answered. */
+  vixUnavailable?: string;
   /**
    * Put/call ratios and volumes, or `null` when the statistics endpoint did
    * not answer.
@@ -44,6 +56,24 @@ export interface CBOEData {
 let cboeData: CBOEData | null = null;
 let onCBOEUpdate: ((d: CBOEData) => void) | null = null;
 
+/**
+ * Health of the last cycle, reported to /api/health via `onCBOEHealth`.
+ *
+ * Without it the source read `connected` for as long as `start()` had once
+ * resolved — and `fetchAll` resolves whether or not anything answered, so a
+ * deployment where every Cboe request was refused reported Cboe as working.
+ * `ok` means at least one reading arrived; `degraded` means some did not.
+ */
+export interface CBOEHealth {
+  ok: boolean;
+  degraded?: boolean;
+  reason?: string;
+}
+let onHealth: ((h: CBOEHealth) => void) | null = null;
+export function onCBOEHealth(handler: (h: CBOEHealth) => void): void {
+  onHealth = handler;
+}
+
 export function onCBOEData(handler: (d: CBOEData) => void): void {
   onCBOEUpdate = handler;
 }
@@ -70,7 +100,12 @@ const VIX_SYMBOLS = {
   vxn: '_VXN',
 } as const;
 
-type VixTerms = Record<keyof typeof VIX_SYMBOLS, number>;
+type VixKey = keyof typeof VIX_SYMBOLS;
+interface VixTerms {
+  values: Record<VixKey, number | null>;
+  /** Per failed tenor, the reason. Empty when every tenor answered. */
+  failures: Partial<Record<VixKey, string>>;
+}
 
 /**
  * The VIX term structure, from Cboe.
@@ -89,23 +124,74 @@ type VixTerms = Record<keyof typeof VIX_SYMBOLS, number>;
  * Cboe publishes every one of these tenors itself, plus VXN, which the Yahoo
  * path never fetched at all. There was nothing to trade away.
  *
- * A tenor that fails or returns a non-positive price stays 0 and is rendered
- * as unavailable rather than as a reading of zero.
+ * A tenor that fails, or answers without a positive finite price, is `null`
+ * with its reason recorded. It used to be 0 behind a bare `catch`, which is
+ * why the production log could print `VIX: 0.00` and say nothing about why.
  */
 async function fetchVixTerms(): Promise<VixTerms> {
-  const entries = Object.entries(VIX_SYMBOLS) as [keyof VixTerms, string][];
+  const entries = Object.entries(VIX_SYMBOLS) as [VixKey, string][];
+  const values = {} as Record<VixKey, number | null>;
+  const failures: Partial<Record<VixKey, string>> = {};
 
-  const settled = await Promise.all(entries.map(async ([key, symbol]) => {
+  await Promise.all(entries.map(async ([key, symbol]) => {
     try {
       const { data } = await axios.get(QUOTE_URL(symbol), { timeout: 8000 });
       const px = Number(data?.data?.current_price);
-      return [key, Number.isFinite(px) && px > 0 ? px : 0] as const;
-    } catch {
-      return [key, 0] as const;
+      if (Number.isFinite(px) && px > 0) {
+        values[key] = px;
+      } else {
+        values[key] = null;
+        failures[key] = `${symbol}.json carried no positive current_price`;
+      }
+    } catch (err) {
+      values[key] = null;
+      failures[key] = describeHttpError(err);
     }
   }));
 
-  return Object.fromEntries(settled) as VixTerms;
+  return { values, failures };
+}
+
+/**
+ * One line per failed tenor would repeat the same 403 six times; group the
+ * tenors that failed for the same reason.
+ */
+function summariseFailures(failures: Partial<Record<VixKey, string>>): string | undefined {
+  const byReason = new Map<string, string[]>();
+  for (const key of Object.keys(VIX_SYMBOLS) as VixKey[]) {
+    const reason = failures[key];
+    if (reason === undefined) continue;
+    byReason.set(reason, [...(byReason.get(reason) ?? []), key]);
+  }
+  if (byReason.size === 0) return undefined;
+  return [...byReason].map(([reason, keys]) => `${keys.join(', ')}: ${reason}`).join('; ');
+}
+
+/** A reading, or the word "unavailable" with its reason. Never `0.00` for "no answer". */
+function reading(v: number | null, why: string | undefined): string {
+  return v != null ? v.toFixed(2) : `unavailable (${why ?? 'no reason recorded'})`;
+}
+
+/** The status line `fetchAll` logs. Exported so the wording is testable. */
+export function describeCBOE(d: CBOEData): string {
+  return `[cboe] Updated — VIX: ${reading(d.vix, d.vixUnavailable)} | ` +
+    `P/C Ratio: ${reading(d.putCallRatioTotal, d.putCallUnavailable)}`;
+}
+
+/** What this cycle means for /api/health. Exported for the tests. */
+export function cboeHealthOf(d: CBOEData): CBOEHealth {
+  const vixValues = (Object.keys(VIX_SYMBOLS) as VixKey[]).map((k) => d[k]);
+  const anyVix = vixValues.some((v) => v != null);
+  const allVix = vixValues.every((v) => v != null);
+  const pcr = d.putCallRatioTotal != null;
+  const problems = [
+    d.vixUnavailable ? `VIX tenors unavailable — ${d.vixUnavailable}` : null,
+    d.putCallUnavailable ? `put/call unavailable — ${d.putCallUnavailable}` : null,
+  ].filter((p): p is string => p !== null).join(' | ');
+
+  if (!anyVix && !pcr) return { ok: false, reason: problems || 'Cboe returned nothing usable.' };
+  if (allVix && pcr) return { ok: true };
+  return { ok: true, degraded: true, reason: problems };
 }
 
 interface PutCallValues {
@@ -187,13 +273,10 @@ async function fetchAll(): Promise<void> {
       fetchPutCallRatios(),
     ]);
 
+    const vixUnavailable = summariseFailures(vixData.failures);
     cboeData = {
-      vix: vixData.vix,
-      vix9d: vixData.vix9d,
-      vix3m: vixData.vix3m,
-      vix6m: vixData.vix6m,
-      vix1y: vixData.vix1y,
-      vxn: vixData.vxn,
+      ...vixData.values,
+      ...(vixUnavailable ? { vixUnavailable } : {}),
       ...(pcr.ok
         ? pcr.values
         : {
@@ -207,13 +290,11 @@ async function fetchAll(): Promise<void> {
     };
 
     onCBOEUpdate?.(cboeData);
-    console.log(
-      `[cboe] Updated — VIX: ${cboeData.vix.toFixed(2)} | P/C Ratio: ` +
-      (cboeData.putCallRatioTotal != null
-        ? cboeData.putCallRatioTotal.toFixed(2)
-        : `unavailable (${cboeData.putCallUnavailable})`),
-    );
+    const health = cboeHealthOf(cboeData);
+    onHealth?.(health);
+    (health.ok && !health.degraded ? console.log : console.error)(describeCBOE(cboeData));
   } catch (err: any) {
+    onHealth?.({ ok: false, reason: describeHttpError(err) });
     console.error('[cboe] fetch error:', err.message);
   }
 }

@@ -81,6 +81,9 @@ router.get('/vix', (_req, res) => {
     // and the macro page has had a `vxn` field rendering a permanent "—"
     // because nothing ever sent it.
     vxn: cboe.vxn,
+    // Each tenor is a number or null. A failed tenor used to be published as
+    // 0, a VIX of zero stated as a reading; `vixUnavailable` names why.
+    ...(cboe.vixUnavailable ? { vixUnavailable: cboe.vixUnavailable } : {}),
     // The put/call ratios the panel displays. Null when Cboe's statistics
     // endpoint refuses, and null is not 0 — see `CBOEData`.
     putCallRatioEquity: cboe.putCallRatioEquity,

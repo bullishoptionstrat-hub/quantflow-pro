@@ -18,12 +18,15 @@ import { fmt, pctColor, pcrColor, volRegime, cryptoPrice, signedPct } from '@/li
  * anything, and now is.
  */
 interface VIXData {
-  vix9d?: number
-  vix: number
-  vix3m?: number
-  vix6m?: number
-  vix1y?: number
-  vxn?: number
+  /** Each tenor is null when Cboe did not answer for it. Null is not zero. */
+  vix9d?: number | null
+  vix: number | null
+  vix3m?: number | null
+  vix6m?: number | null
+  vix1y?: number | null
+  vxn?: number | null
+  /** Present only when a tenor is unavailable, and says why. */
+  vixUnavailable?: string
   /** Null when Cboe's statistics endpoint refuses. Null is not zero. */
   putCallRatioEquity?: number | null
   putCallRatioIndex?: number | null
@@ -197,6 +200,11 @@ function VIXPanel({ data }: { data: VIXData | null }) {
                 </div>
               </div>
             </div>
+            {data?.vixUnavailable && (
+              <div role="status" style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 8 }}>
+                VIX unavailable — {data.vixUnavailable}
+              </div>
+            )}
             {data?.putCallUnavailable && (
               <div style={{ marginTop: 8, fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.5 }}>
                 Put/call ratios unavailable — {data.putCallUnavailable}
@@ -396,7 +404,11 @@ export default function MacroPage() {
         // made up. `null` leaves the panel in its loading/empty state, which
         // is what "we do not have this" looks like.
         setVixData(
-          vixRes.status === 'fulfilled' && vixRes.value?.vix != null
+          // A body that answered (it carries `updatedAt`), whether or not the
+          // VIX itself is null. Keying this on `vix != null` left the panel
+          // skeleton-loading forever when Cboe refused the VIX quote, instead
+          // of saying the reading is unavailable and why.
+          vixRes.status === 'fulfilled' && typeof vixRes.value?.updatedAt === 'string'
             ? vixRes.value
             : null,
         )

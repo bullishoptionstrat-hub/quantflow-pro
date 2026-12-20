@@ -90,7 +90,7 @@ import {
   getEventRegistryHeadlines,
 } from './connectors/eventRegistry';
 import {
-  startCBOE, onCBOEData, getCBOEData,
+  startCBOE, onCBOEData, onCBOEHealth, getCBOEData,
 } from './connectors/cboe';
 import {
   startYahoo, onYahooFlow, onYahooQuote, getYahooQuotes,
@@ -948,6 +948,22 @@ export function startIngestion(io: any): void {
   });
   onCBOEData((d) => {
     if (ioInstance) ioInstance.emit('cboe_update', d);
+  });
+  // Same shape as FRED's: a partial cycle is `connected` with a note naming
+  // what is missing, and only a cycle where nothing answered is `error`. The
+  // put/call endpoint has answered 403 for months while the VIX quotes may
+  // still arrive, and that is degraded, not down.
+  onCBOEHealth((h) => {
+    if (h.ok) {
+      sources['cboe'] = 'connected';
+      delete sourceErrors['cboe'];
+      if (h.degraded && h.reason) connectorNotes['cboe'] = h.reason;
+      else delete connectorNotes['cboe'];
+    } else {
+      sources['cboe'] = 'error';
+      sourceErrors['cboe'] = h.reason ?? 'Cboe fetch failed.';
+      delete connectorNotes['cboe'];
+    }
   });
 
   // Start all 13 connectors (each handles missing env vars gracefully)
