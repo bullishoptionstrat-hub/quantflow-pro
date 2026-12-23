@@ -22,7 +22,7 @@ function walk(d: string, out: string[] = []): string[] {
 }
 
 const filters = {
-  ticker: 'SPY\n=EVIL', minPremium: 0, optionType: 'ALL', orderType: 'ALL', sentiment: 'ALL', minHeat: 0, unusualOnly: false,
+  ticker: 'SPY\n=EVIL', minPremium: 0, optionType: 'ALL', orderType: 'ALL', sentiment: 'ALL', minHeat: 0, unusualOnly: false, observedOnly: false,
 } as unknown as FlowFilters
 
 function ev(over: Partial<FlowEvent>): FlowEvent {

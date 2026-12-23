@@ -35,7 +35,7 @@ async function store() {
 
 const BASE_FILTERS = {
   ticker: '', minPremium: 25_000, optionType: 'ALL', orderType: 'ALL',
-  sentiment: 'ALL', minHeat: 0, unusualOnly: false,
+  sentiment: 'ALL', minHeat: 0, unusualOnly: false, observedOnly: false,
 }
 
 /** The socket the hook subscribes to, captured so a test can push batches. */

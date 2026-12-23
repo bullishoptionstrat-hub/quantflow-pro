@@ -27,7 +27,22 @@ export function matchesFilters(e: FlowEvent, f: FlowFilters): boolean {
   if (f.sentiment !== 'ALL' && e.sentiment !== f.sentiment) return false
   if (e.heat_score < f.minHeat) return false
   if (f.unusualOnly && !e.is_unusual) return false
+  if (f.observedOnly && !isObserved(e)) return false
   return true
+}
+
+/**
+ * Was this signal built from prints a vendor reported as trades?
+ *
+ * `synthetic` is true for simulated, replayed and chain-derived prints (a
+ * chain snapshot's day volume turned into a print). Only an explicit `false`
+ * counts as observed: an older backend, or a row that lost the field, says
+ * nothing about where its prints came from, and reading the absence as
+ * "observed" would put constructed rows under a filter whose whole purpose is
+ * to exclude them.
+ */
+export function isObserved(e: FlowEvent): boolean {
+  return e.synthetic === false
 }
 
 /**

@@ -418,6 +418,12 @@ export interface FlowFilters {
   sentiment: 'ALL' | 'BULLISH' | 'BEARISH' | 'NEUTRAL'
   minHeat: number
   unusualOnly: boolean
+  /**
+   * Show only signals the backend published with `synthetic: false`: prints a
+   * vendor reported as trades. A signal with no `synthetic` field is not shown
+   * under this filter, because a missing flag is not evidence of observation.
+   */
+  observedOnly: boolean
 }
 
 export interface StrategyLeg {
