@@ -75,5 +75,36 @@ test('an unserializable body degrades to the bare status instead of throwing', (
 
 test('a completely unknown failure still produces a string', () => {
   assert.equal(describeHttpError(undefined), 'unknown error');
-  assert.equal(describeHttpError({}), 'unknown error');
+  assert.equal(describeHttpError(null), 'unknown error');
+});
+
+// A transport failure with no message used to come back as '' — measured in the
+// logs as `vix1y, vxn: ` with nothing after the colon.
+// Built by hand: the tsconfig lib predates AggregateError, and its shape here is
+// all that matters — an Error with an empty message and the cause in `code`.
+test('an empty message falls back to the error code', () => {
+  const aggregate = Object.assign(new Error(''), { name: 'AggregateError', code: 'ECONNREFUSED' });
+  assert.equal(describeHttpError(aggregate), 'ECONNREFUSED');
+  assert.equal(describeHttpError({ message: '', code: 'ETIMEDOUT' }), 'ETIMEDOUT');
+  assert.equal(describeHttpError({ message: '   ', code: 'ECONNRESET' }), 'ECONNRESET');
+});
+
+test('with no message and no code, the error name is the reason', () => {
+  assert.equal(describeHttpError(Object.assign(new Error(''), { name: 'AggregateError' })), 'AggregateError');
+  assert.equal(describeHttpError({ message: '', code: '', name: 'AbortError' }), 'AbortError');
+});
+
+test('with nothing to report, the reason is stated as no response, never empty', () => {
+  assert.equal(describeHttpError({}), 'no response');
+  assert.equal(describeHttpError({ message: '', code: undefined, name: '' }), 'no response');
+  assert.equal(describeHttpError({ message: 42, code: {}, name: null }), 'no response');
+});
+
+test('the message still wins over the code when it carries something', () => {
+  assert.equal(describeHttpError({ message: 'socket hang up', code: 'ECONNRESET' }), 'socket hang up');
+});
+
+test('a credential in the code or name field is scrubbed too', () => {
+  const out = describeHttpError({ message: '', code: 'ERR?apikey=sk_live_SECRET999' });
+  assert.ok(!out.includes('sk_live_SECRET999'), out);
 });
