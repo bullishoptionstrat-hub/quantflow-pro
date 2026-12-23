@@ -104,6 +104,11 @@ test('the message still wins over the code when it carries something', () => {
   assert.equal(describeHttpError({ message: 'socket hang up', code: 'ECONNRESET' }), 'socket hang up');
 });
 
+test('the reason is trimmed, so padding cannot pass for content', () => {
+  assert.equal(describeHttpError({ message: '  socket hang up\n' }), 'socket hang up');
+  assert.equal(describeHttpError({ message: '', code: ' ECONNREFUSED ' }), 'ECONNREFUSED');
+});
+
 test('a credential in the code or name field is scrubbed too', () => {
   const out = describeHttpError({ message: '', code: 'ERR?apikey=sk_live_SECRET999' });
   assert.ok(!out.includes('sk_live_SECRET999'), out);
