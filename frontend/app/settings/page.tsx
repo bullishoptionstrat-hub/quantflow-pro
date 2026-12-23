@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { apiFetch } from '@/lib/apiFetch'
 import { formatTime } from '@/lib/utils'
 import { BuildIdentity } from '@/components/settings/BuildIdentity'
+import { TradierPanel } from '@/components/settings/TradierPanel'
 
 /**
  * Settings — what the deployment is actually configured with.
@@ -186,6 +187,8 @@ export default function SettingsPage() {
       </div>
 
       <BuildIdentity health={health} />
+
+      <TradierPanel health={health} />
 
       {error && (
         <div className="card" style={{ marginBottom: 20, borderColor: 'rgba(248,113,113,0.4)' }}>
