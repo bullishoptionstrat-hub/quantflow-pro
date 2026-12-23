@@ -46,9 +46,26 @@ export function describeHttpError(err: any): string {
   if (!status) {
     // No response at all: DNS failure, timeout, connection reset. The message is
     // the only signal there is, and it can contain the URL, so it is scrubbed too.
-    return redactSecrets(err?.message ?? 'unknown error');
+    if (err == null) return 'unknown error';
+    return redactSecrets(transportReason(err));
   }
   return clipped ? `HTTP ${status} — ${clipped}` : `HTTP ${status}`;
+}
+
+/**
+ * The reason a request failed with no response. Node reports a dual-stack
+ * connect failure as an `AggregateError` with an **empty** message and the real
+ * cause in `code` (`ECONNREFUSED`), so reading `message` alone printed a source
+ * name followed by nothing — `vix1y, vxn: ` — which is a failure with its reason
+ * deleted. The fallbacks run message → code → name, and end in a stated
+ * `no response` rather than an empty string: a blank reason reads as "nothing
+ * went wrong" in a log line that exists to say what did.
+ */
+function transportReason(err: any): string {
+  for (const candidate of [err?.message, err?.code, err?.name]) {
+    if (typeof candidate === 'string' && candidate.trim().length > 0) return candidate.trim();
+  }
+  return 'no response';
 }
 
 function safeStringify(value: unknown): string {
