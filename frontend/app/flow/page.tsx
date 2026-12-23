@@ -2,6 +2,7 @@
 import { FlowFeed } from '@/components/flow/FlowFeed'
 import { UnusualActivity } from '@/components/flow/UnusualActivity'
 import { TradierHeldBanner } from '@/components/flow/TradierHeldBanner'
+import { ContractLeaders } from '@/components/flow/ContractLeaders'
 
 export default function FlowPage() {
   return (
@@ -18,6 +19,7 @@ export default function FlowPage() {
       <TradierHeldBanner />
       <UnusualActivity />
       <FlowFeed />
+      <ContractLeaders />
     </div>
   )
 }
