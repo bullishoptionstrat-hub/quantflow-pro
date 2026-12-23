@@ -37,6 +37,7 @@ const DEFAULT_FILTERS: FlowFilters = {
   sentiment: 'ALL',
   minHeat: 0,
   unusualOnly: false,
+  observedOnly: false,
 }
 
 export const useStore = create<Store>((set, get) => ({

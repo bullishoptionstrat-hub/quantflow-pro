@@ -92,6 +92,20 @@ export function FlowFilters() {
         Unusual Only
       </label>
 
+      {/* Observed only: hides constructed signals (SYN) */}
+      <label
+        title="Only signals built from prints a vendor reported as trades (synthetic: false). Hides signals constructed from aggregate volume or generated, and any row that does not say."
+        style={{ display: 'flex', alignItems: 'center', gap: 6, color: filters.observedOnly ? '#22d3ee' : 'var(--text-secondary)', fontSize: 11, cursor: 'pointer', fontFamily: "'JetBrains Mono', monospace" }}
+      >
+        <input
+          type="checkbox"
+          checked={filters.observedOnly}
+          onChange={e => setFilters({ observedOnly: e.target.checked })}
+          style={{ accentColor: '#22d3ee' }}
+        />
+        Observed Only
+      </label>
+
       {/* Reset */}
       <button onClick={resetFilters} style={{ ...selectStyle, color: '#a78bfa', borderColor: 'rgba(139,92,246,0.3)', background: 'rgba(139,92,246,0.08)' }}>
         ↺ Reset

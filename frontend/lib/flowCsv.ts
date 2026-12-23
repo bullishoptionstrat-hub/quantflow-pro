@@ -24,7 +24,7 @@ export function flowCsv(
 ): string {
   const meta = [
     `# quantflow flow export — ${rows.length} of ${heldCount} signals held this session`,
-    oneLine(`# filters: ticker=${filters.ticker || 'any'} premium>=${filters.minPremium} type=${filters.optionType} order=${filters.orderType} sentiment=${filters.sentiment} heat>=${filters.minHeat}${filters.unusualOnly ? ' unusualOnly' : ''}`),
+    oneLine(`# filters: ticker=${filters.ticker || 'any'} premium>=${filters.minPremium} type=${filters.optionType} order=${filters.orderType} sentiment=${filters.sentiment} heat>=${filters.minHeat}${filters.unusualOnly ? ' unusualOnly' : ''}${filters.observedOnly ? ' observedOnly' : ''}`),
   ]
   const body = rows.map((e) =>
     [

@@ -8,7 +8,7 @@ import { FlowFilters } from './FlowFilters'
 import { FlowStats } from './FlowStats'
 import { TableSkeleton } from '@/components/ui/Skeleton'
 import { formatTime, formatExpiry } from '@/lib/utils'
-import { matchesFilters } from '@/lib/flowFilter'
+import { matchesFilters, isObserved } from '@/lib/flowFilter'
 import { flowCsv } from '@/lib/flowCsv'
 import type { FlowEvent } from '@/lib/types'
 
@@ -48,6 +48,10 @@ export function FlowFeed() {
   // The only place the filters are applied. They used to be applied here *and*
   // at ingest, and the ingest copy dropped signals before they were stored.
   const filtered = flowEvents.filter(e => matchesFilters(e, filters))
+  // How many held signals were built from vendor-reported trades. Used only to
+  // say *why* the observed-only view is empty: none observed is a fact about
+  // the sources, none matching is a fact about the other filters.
+  const observedHeld = flowEvents.filter(isObserved).length
 
   const sorted = [...filtered].sort((a, b) => {
     const dir = sort[1] === 'asc' ? 1 : -1
@@ -228,14 +232,20 @@ export function FlowFeed() {
             <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--text-muted)' }}>
               <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
                 {connected
-                  ? flowEvents.length === 0 ? 'No flow yet' : 'No flow matches these filters'
+                  ? flowEvents.length === 0
+                    ? 'No flow yet'
+                    : filters.observedOnly && observedHeld === 0
+                      ? 'No observed flow yet'
+                      : 'No flow matches these filters'
                   : 'Not connected to the flow feed'}
               </div>
               <div style={{ fontSize: 11, lineHeight: 1.7, maxWidth: 520, margin: '0 auto' }}>
                 {connected
                   ? flowEvents.length === 0
                     ? 'The feed is connected and the tape is quiet. Signals appear here as the engine classifies them.'
-                    : `${flowEvents.length} signal(s) received; none pass the current filters.`
+                    : filters.observedOnly && observedHeld === 0
+                      ? `${flowEvents.length} signal(s) received; none was built from prints a vendor reported as trades. Every one is constructed from aggregate volume or generated (SYN), or does not say. Untick Observed Only to see them.`
+                      : `${flowEvents.length} signal(s) received; none pass the current filters.`
                   : 'Either the backend is unreachable, or it refused the socket — the feed needs a signed-in session, or a deployment with DEMO_MODE=1. The browser console carries which. Nothing is shown in the meantime; this panel used to fill itself with generated prints.'}
               </div>
             </div>
