@@ -1,6 +1,7 @@
 'use client'
 import { FlowFeed } from '@/components/flow/FlowFeed'
 import { UnusualActivity } from '@/components/flow/UnusualActivity'
+import { TradierHeldBanner } from '@/components/flow/TradierHeldBanner'
 
 export default function FlowPage() {
   return (
@@ -14,6 +15,7 @@ export default function FlowPage() {
         <h1 style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>⚡ Options Flow</h1>
         <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>Signals as the backend&apos;s flow engine classifies them · SWEEP / BLOCK / SPLIT / MULTI-LEG · deterministic heat score · rows marked SYN were constructed, not observed</p>
       </div>
+      <TradierHeldBanner />
       <UnusualActivity />
       <FlowFeed />
     </div>
