@@ -430,6 +430,28 @@ accumulating in wall-clock time while you build everything else.
       external ping, or accept that M15 stays `UNGRADED` — but choose, and
       write the choice down, because a sleeping process *silently* stops
       collecting.
+      **Chosen 2026-12-19: a paid instance (Render Starter) for
+      `quantflow-pro-backend` alone.** An external ping is a second system
+      whose silent failure is this item's own failure, and accepting
+      `UNGRADED` M15 gives up the shortest horizon for good. It is
+      cost-neutral against what was being paid: the same day, the Render
+      workspace was audited and four services suspended (reversible; settings
+      and env vars kept). `quantflow-pro` was on the **paid Starter plan**
+      building `packages/shared` and `services/ingest`, which do not exist in
+      this repo, and had failed every build since at least 2026-11-19.
+      `quantflow-pro-ml` built the `ml-service/` deleted in #24 and had failed
+      ever since. `quantflow-pro-backend-d2h4` and `-3gsg` were extra copies
+      of this backend, each running its own ingestion against the **same
+      Supabase project and the same `TRADIER_TOKEN`** — three recorders
+      writing one history. The one backend left is the one the frontend
+      reaches by default (it sets no `BACKEND_URL`). The Starter upgrade itself
+      is a dashboard click no tool here can make, so the box stays unticked
+      until it is done. **Moving keys over:** `-d2h4` held `TWELVE_DATA_API_KEY`,
+      `FRED_API_KEY` and `FIRECRAWL_API_KEY`, and `-3gsg` `NEWS_API_KEY`;
+      `quantflow-pro-backend` holds none of them, which is why its `/api/health`
+      reports `twelvedata: disabled`, the grader's only mark source. They are copied by hand
+      in the dashboard. Its `TRADIER_TOKEN` is rejected upstream (401,
+      `InvalidAPICallAsNoApiProductMatchFound`), which is 1.3, not this item.
 
 **Exit test:** `npm run collection:doctor` → `Verdict: yes`. From that moment,
 every day is sample.
