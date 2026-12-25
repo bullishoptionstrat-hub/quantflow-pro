@@ -150,17 +150,27 @@ export function useFlowFeed() {
 
   useEffect(() => {
     let socket: any = null
+    let cancelled = false
+    const onConnect = () => setConnected(true)
+    const onDisconnect = () => setConnected(false)
+    const onBatch = (batch: FlowEvent[]) => batch.forEach(handleEvent)
 
     const trySocket = async () => {
       try {
         const { getSocket } = await import('@/lib/socket')
+        if (cancelled) return
         socket = getSocket()
-        socket.on('connect', () => setConnected(true))
-        socket.on('disconnect', () => setConnected(false))
+        socket.on('connect', onConnect)
+        socket.on('disconnect', onDisconnect)
         // `flow_update` is not emitted by the backend — `emitSignals` sends a
         // single global `flow_batch`. Kept off deliberately rather than left as
         // a listener for an event that stopped existing before v3.
-        socket.on('flow_batch', (batch: FlowEvent[]) => batch.forEach(handleEvent))
+        socket.on('flow_batch', onBatch)
+        // The singleton may already be connected — this effect re-runs when
+        // `voiceEnabled` changes — and `connect` will not fire again for it.
+        // Read the transport state rather than waiting for an event that
+        // already happened.
+        setConnected(Boolean(socket.connected))
       } catch {
         // Loading the client failed outright. `connected` stays false and the
         // feed says so; there is nothing to substitute.
@@ -174,8 +184,14 @@ export function useFlowFeed() {
     // an OS notification above 85, on events it had just invented.
 
     return () => {
+      cancelled = true
       if (socket) {
-        socket.off('flow_batch')
+        // Remove exactly what this effect added. A bare `off('flow_batch')`
+        // removed every listener on the event, and the `connect`/`disconnect`
+        // listeners were never removed, so each re-run stacked another pair.
+        socket.off('connect', onConnect)
+        socket.off('disconnect', onDisconnect)
+        socket.off('flow_batch', onBatch)
       }
     }
   }, [handleEvent, setConnected])

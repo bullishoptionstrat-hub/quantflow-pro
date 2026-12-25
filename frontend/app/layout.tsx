@@ -9,6 +9,7 @@ import { StatusStrip } from '@/components/hud/StatusStrip'
 import { CommandPalette } from '@/components/hud/CommandPalette'
 import { Hotkeys } from '@/components/hud/Hotkeys'
 import { MarketSessionProvider } from '@/lib/marketSession'
+import { FlowFeedConnector } from '@/components/flow/FlowFeedConnector'
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -46,6 +47,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
             <MobileNav />
           </div>
+          {/* The live feed, subscribed once for every page: the sidebar's
+              FEED CONNECTED and the power alerts read it everywhere. */}
+          <FlowFeedConnector />
           <CommandPalette />
           <Hotkeys />
         </MarketSessionProvider>

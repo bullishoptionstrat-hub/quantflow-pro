@@ -4,6 +4,25 @@ import { isDemoModeEnabled } from './demo'
 
 let socket: Socket | null = null
 let authSubscription: { unsubscribe: () => void } | null = null
+let lastAttemptHadToken = false
+let refusals = 0
+let retryTimer: ReturnType<typeof setTimeout> | null = null
+
+/**
+ * How long to wait before asking again after the server refused a handshake.
+ *
+ * socket.io does **not** reconnect after a middleware refusal: `connect_error`
+ * from `io.use` leaves `socket.active` false and the client sits there. That
+ * is right for a reader with no session, and wrong for one with a session
+ * whose verification failed transiently (Supabase rate-limiting `getUser`, a
+ * backend mid-deploy). Before this, one such refusal left the feed
+ * disconnected until a page reload or the hourly TOKEN_REFRESHED event.
+ * Doubling from 5s, capped at a minute.
+ */
+export function refusalRetryDelayMs(attempt: number): number {
+  const n = Number.isFinite(attempt) ? Math.max(0, Math.floor(attempt)) : 0
+  return Math.min(60_000, 5_000 * 2 ** n)
+}
 
 /**
  * The live flow feed.
@@ -49,17 +68,38 @@ export function getSocket(): Socket {
       supabase.auth.getSession()
         .then(({ data: { session } }) => {
           const token = session?.access_token
+          lastAttemptHadToken = Boolean(token)
           if (token) return cb({ token })
           // No session: ask for the demo tier. The backend still refuses unless
           // it has DEMO_MODE=1 — two independent conditions, as with the REST
           // header — so this is a request, not a bypass.
           cb(isDemoModeEnabled() ? { demo: true } : {})
         })
-        .catch(() => cb(isDemoModeEnabled() ? { demo: true } : {}))
+        .catch(() => {
+          lastAttemptHadToken = false
+          cb(isDemoModeEnabled() ? { demo: true } : {})
+        })
     },
   })
 
+  socket.on('connect', () => {
+    refusals = 0
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null }
+  })
+
   socket.on('connect_error', (err) => {
+    // A refusal at the handshake is not retried by socket.io itself. Retry it
+    // only when this attempt carried a session token: with no session the
+    // answer will not change until a sign-in, which reconnects on its own.
+    const s = socket
+    if (s && !s.active && lastAttemptHadToken && !retryTimer) {
+      const delay = refusalRetryDelayMs(refusals++)
+      retryTimer = setTimeout(() => {
+        retryTimer = null
+        if (socket === s && !s.connected) s.connect()
+      }, delay)
+    }
+
     // The backend's reason is deliberately coarse ("Unauthorized") because it
     // crosses to an unauthenticated caller. Say plainly what it means here,
     // where the reader is the developer.
@@ -95,6 +135,8 @@ export function getSocket(): Socket {
 }
 
 export function disconnectSocket() {
+  if (retryTimer) { clearTimeout(retryTimer); retryTimer = null }
+  refusals = 0
   if (socket) {
     socket.disconnect()
     socket = null
