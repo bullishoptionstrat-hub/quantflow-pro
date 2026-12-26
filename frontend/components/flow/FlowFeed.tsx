@@ -2,7 +2,6 @@
 import { useRef, useState, useCallback } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useStore } from '@/store/useStore'
-import { useFlowFeed } from '@/hooks/useFlowFeed'
 import { HeatBadge, SentimentBadge, OrderBadge, PremiumBadge } from '@/components/ui/HeatBadge'
 import { FlowFilters } from './FlowFilters'
 import { FlowStats } from './FlowStats'
@@ -38,7 +37,8 @@ function SortHeader({ col, sort, onSort }: { col: string; sort: [string, 'asc'|'
 }
 
 export function FlowFeed() {
-  useFlowFeed() // subscribes to the socket; nothing is generated locally
+  // The socket is subscribed once, in the layout (`FlowFeedConnector`), so the
+  // feed and its connection state do not depend on this page being open.
   const { flowEvents, filters, connected } = useStore()
   const [sort, setSort] = useState<[string, 'asc'|'desc']>(['time', 'desc'])
   const [chartSymbol, setChartSymbol] = useState<string | null>(null)
