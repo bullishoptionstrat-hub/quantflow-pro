@@ -131,3 +131,30 @@ test('a malformed SIMULATION_MODE stops the process at boot', () => {
   assert.notEqual(bad.status, 0);
   assert.match(bad.stderr, /SIMULATION_MODE="maybe" is not valid/);
 });
+
+test('simulation reports a state even when the Tradier stream connects', () => {
+  // startSimulationFeed runs only on Tradier's no-token and connect-failed
+  // branches, so a connected stream left `simulation` unreported (Settings:
+  // NOT REPORTED). The state is now written before any branch.
+  const body = bodyOf(strip(readFileSync(INDEX, 'utf8')), 'startTradierIngestion').trimStart();
+  assert.ok(
+    body.startsWith("markSwitchedOff('simulation', simulationIdleReason(simulationDecision));"),
+    'startTradierIngestion must report simulation before it branches on the token',
+  );
+  // And running clears the idle reason, so a connected source carries no error.
+  const feed = bodyOf(strip(readFileSync(INDEX, 'utf8')), 'startSimulationFeed');
+  assert.match(feed, /sources\['simulation'\] = 'connected';\s*delete sourceErrors\['simulation'\];/);
+});
+
+test('the idle reason says why: off names the setting, on names the Tradier condition', async () => {
+  const { simulationIdleReason } = await import('../src/ingestion/index');
+  const off = resolveSimulationMode({});
+  assert.equal(off.mode, 'off');
+  assert.equal(simulationIdleReason(off), off.reason);
+  assert.ok(off.reason.length > 0);
+  const on = resolveSimulationMode({ SIMULATION_MODE: 'on' });
+  assert.equal(on.mode, 'on');
+  const r = simulationIdleReason(on);
+  assert.ok(r.startsWith(on.reason));
+  assert.match(r, /only while the Tradier stream has no token or cannot connect/);
+});
