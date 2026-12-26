@@ -56,8 +56,9 @@ import { rateLimiter } from './middleware/rateLimiter';
 import { makeShutdown, drainWrites } from './lifecycle';
 import {
   requireAuth, requireAuthOrDemo, isDemoModeEnabled, DEMO_HEADER,
-  authenticateSocket, socketAuthConfigured,
+  socketGate, socketAuthConfigured,
 } from './middleware/auth';
+import { noteSocketRefusal } from './middleware/socketRefusals';
 
 export const app = express();
 export const httpServer = createServer(app);
@@ -154,17 +155,11 @@ app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
  *
  * A rejected handshake reaches the client as `connect_error`. The reason
  * string is deliberately just "Unauthorized": it crosses to an
- * unauthenticated caller and must not say which condition failed.
+ * unauthenticated caller and must not say which condition failed. Which one
+ * did goes to this server's log (`middleware/socketRefusals.ts`), rate-limited,
+ * with the caller's Origin and never the token.
  */
-io.use(async (socket, next) => {
-  const result = await authenticateSocket(socket.handshake.auth ?? {});
-  if (!result.ok) {
-    next(new Error(result.reason));
-    return;
-  }
-  socket.data.identity = result.identity;
-  next();
-});
+io.use(socketGate(noteSocketRefusal));
 
 /**
  * A socket event handler that cannot take the process down.

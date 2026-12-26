@@ -162,7 +162,7 @@ test('the gate is installed as handshake middleware, before connection', () => {
   assert.ok(useAt > 0, 'the socket needs handshake middleware');
   assert.ok(onAt > 0);
   assert.ok(useAt < onAt, 'the gate must run before the connection handler');
-  assert.match(SERVER_SRC, /io\.use\([\s\S]{0,300}?authenticateSocket/);
+  assert.match(SERVER_SRC, /io\.use\(socketGate\(noteSocketRefusal\)\)/);
 });
 
 test('the socket no longer accepts every origin', () => {
