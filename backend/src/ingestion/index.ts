@@ -1184,6 +1184,8 @@ async function probeTradierToken(): Promise<void> {
 }
 
 function startTradierIngestion(): void {
+  // Report simulation's state before any branch: only some branches start it.
+  markSwitchedOff('simulation', simulationIdleReason(simulationDecision));
   tradierProbe = probeTradierToken();
 
   if (!TRADIER_TOKEN) {
@@ -1528,6 +1530,22 @@ export function simulationEnabled(): boolean {
   return simulationDecision.mode === 'on';
 }
 
+/**
+ * What `simulation` reports before (or instead of) running.
+ *
+ * `startSimulationFeed` is only called when Tradier has no token or its
+ * connect failed, so on a deployment whose Tradier stream connects it was never
+ * called and `simulation` never reported at all — Settings rendered it
+ * NOT REPORTED. The state is decided at boot instead: off says why it is off,
+ * and on-but-idle says it runs only while the Tradier stream is absent or
+ * failing. `startSimulationFeed` overwrites this with `connected` if it runs.
+ */
+export function simulationIdleReason(decision: SimulationDecision): string {
+  return decision.mode === 'on'
+    ? `${decision.reason} Idle: the simulation runs only while the Tradier stream has no token or cannot connect.`
+    : decision.reason;
+}
+
 function startSimulationFeed(): void {
   if (!simulationEnabled()) {
     markSwitchedOff('simulation', simulationDecision.reason);
@@ -1535,6 +1553,7 @@ function startSimulationFeed(): void {
   }
   if (simInterval) return;
   sources['simulation'] = 'connected';
+  delete sourceErrors['simulation'];
 
   simInterval = setInterval(() => {
     const symbols = Object.keys(SIM_SPOTS);
