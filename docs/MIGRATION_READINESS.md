@@ -98,3 +98,27 @@ measured here.
 Compatibility: with the current writer the change is safe, because it never omits the field and never writes in bulk. A future bulk writer would need `synthetic` on every row. Under Proposal B, `missing=default` would no longer supply `false`; it would fall back to NULL and be refused. That is the intended failure.
 
 Still unverified: PostgREST's own handling of the cases above, and Supabase's gateway in front of it.
+
+## 3. `supabase/migrations/20261206150000_journal_entries.sql` (applied 2026-12-26; production records it as version `20261226014439`)
+
+Merged in #171 and not applied until now. Reviewed before applying, against three questions:
+
+- **Additive.** It creates one new table (`public.journal_entries`), one function (`enforce_journal_entry_frozen`) and two triggers on that table. It alters no existing table, drops no existing object and touches no existing row. `handle_updated_at` already existed in production (checked before applying).
+- **RLS default-deny.** RLS is enabled **and forced**. The three policies are `to authenticated` with `auth.uid() = user_id`. There is no policy for `anon` and no delete policy, so anon reads nothing and no API caller can delete a row. The service role bypasses RLS by design, as for every other table here.
+- **No data loss.** The table was absent before (`to_regclass` returned null), so there was nothing to lose. The app never deletes a journal row, and the browser's localStorage journal is not touched by the import.
+
+The function pins `search_path = ''` (verified in `pg_proc.proconfig` after applying). The file's `begin;`/`commit;` were removed for `apply_migration`, which runs the statements in its own transaction; nothing else changed.
+
+**Rolled-back probe after applying** (one `DO` block that ends in `raise exception`, so every write was undone), using the project's two existing auth users:
+
+| Check | Result |
+|---|---|
+| User A inserts and reads own row | `own_read=1` |
+| User A inserts a row owned by user B | refused |
+| User A edits a frozen field (`ticket`) | refused by the trigger |
+| User A edits an editable field (`review`) | 1 row updated |
+| User A deletes own row | 0 rows (no delete policy) |
+| User B reads user A's row | 0 rows |
+| `anon` reads | 0 rows |
+
+After the probe: `journal_entries` holds 0 rows and `relforcerowsecurity` is true. `test-pg/journalEntries.pg.test.ts` still has not run, because no PostgREST binary is available in this container; the probe above covers the same policies directly in SQL.
