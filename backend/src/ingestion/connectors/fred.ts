@@ -34,8 +34,15 @@ const SERIES: Record<string, { name: string; units: string }> = {
   'UNRATE':     { name: 'Unemployment Rate',         units: '%' },
   'GDP':        { name: 'US GDP (Quarterly)',        units: 'Billions' },
   'DCOILWTICO': { name: 'WTI Crude Oil',             units: 'USD/bbl' },
-  'GOLDAMGBD228NLBM': { name: 'Gold Price (London Fix)', units: 'USD/troy oz' },
 };
+// `GOLDAMGBD228NLBM` (LBMA gold fix) was removed: FRED no longer has it
+// (series/series answers 404 "FRED has no series GOLDAMGBD228NLBM", checked
+// 2026-12-25), and a series search for "gold price" returns only indexes
+// (BLS import/export and PPI indexes, a NASDAQ gold index), no USD spot
+// price. A gold level on the macro page comes from Stooq/EIA, not FRED.
+
+/** The series ids this connector asks FRED for, in request order. */
+export const FRED_SERIES_IDS: readonly string[] = Object.keys(SERIES);
 
 const macroCache = new Map<string, FREDSeries>();
 let onMacroUpdate: ((s: FREDSeries) => void) | null = null;
