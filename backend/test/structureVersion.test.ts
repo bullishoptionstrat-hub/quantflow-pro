@@ -187,6 +187,9 @@ test('nothing outside the engine calls it but the setup engine and the import-on
     // The read-only structure replay over user-imported bars (/structure). It
     // has no live source either: it analyses a file the caller uploads.
     .filter((f) => f !== join(SRC, 'research', 'structureReplay.ts'))
+    // The P-003 playbook detector: a pure function over bars a caller supplies,
+    // with no bar source of its own. `springFailedAuction.test.ts` holds its imports.
+    .filter((f) => f !== join(SRC, 'playbooks', 'springFailedAuction.ts'))
     .filter((f) => specifiers(stripComments(readFileSync(f, 'utf8')))
       .some((s) => s.startsWith('.') && resolve(dirname(f), s).startsWith(STRUCTURE)))
     .map((f) => srcPath(f));
