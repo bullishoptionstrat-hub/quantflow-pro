@@ -70,7 +70,43 @@ export function getStooqQuotes(): Map<string, StooqQuote> { return stooqCache; }
  * an anti-bot page is evidence about access, not a quoted restriction. It is
  * recorded as a source that is down, which is what it is.
  */
-class StooqParseError extends Error {}
+class StooqParseError extends Error {
+  /** True when the request got no HTTP response at all (timeout, refused, reset). */
+  noResponse = false;
+}
+
+/**
+ * After this many requests in a row get no response, the rest of the cycle is
+ * skipped. Twelve 6-second timeouts plus the 800 ms spacing took ~80 s per
+ * cycle against a host that was not answering (seen on Render, 2026-12-24),
+ * and the first cycle runs inside `start()`, so it held up the connector
+ * summary for that long. Three silent requests in a row is a statement about
+ * reachability, not about three symbols.
+ */
+export const MAX_CONSECUTIVE_NO_RESPONSE = 3;
+
+/** One failure per symbol, as recorded by a cycle. */
+export interface StooqFailure { symbol: string; reason: string; noResponse: boolean }
+
+/**
+ * The health reason for a cycle, grouped by actual cause.
+ *
+ * This used to print the first failure and "(+N more, same cause)", asserting
+ * the other N shared it without checking. Now each distinct reason is counted,
+ * and symbols the cycle did not try are reported as not attempted, never as
+ * failed for a reason they were not given.
+ */
+export function summarizeStooqFailures(failures: StooqFailure[], total: number, skipped: number): string {
+  // First-seen order, so the summary reads in the order the cycle hit them.
+  const reasons = [...new Set(failures.map((f) => f.reason))];
+  const groups = reasons.map((reason) => `${failures.filter((f) => f.reason === reason).length}× ${reason}`);
+  let out = `${failures.length}/${total} symbols failed: ${groups.join('; ')}`;
+  if (skipped > 0) {
+    out += `. ${skipped} not attempted after ${MAX_CONSECUTIVE_NO_RESPONSE} consecutive requests ` +
+      `got no response — stooq.com is not answering this host.`;
+  }
+  return out;
+}
 
 async function fetchQuote(stooqSym: string): Promise<void> {
   try {
@@ -135,9 +171,16 @@ async function fetchQuote(stooqSym: string): Promise<void> {
   } catch (err: any) {
     // Re-thrown so the cycle can report it. The old bare `catch {}` is how a
     // dead source stayed invisible.
-    throw err instanceof StooqParseError
-      ? err
-      : new StooqParseError(`${stooqSym}: ${err?.message ?? 'fetch failed'}`);
+    if (err instanceof StooqParseError) throw err;
+    // A status means the server answered; no status means nothing came back.
+    const answered = err?.response?.status !== undefined;
+    const e = new StooqParseError(
+      answered
+        ? `${stooqSym}: HTTP ${err.response.status} — ${err?.message ?? 'request failed'}`
+        : `${stooqSym}: no response from stooq.com — ${err?.message || err?.code || 'request failed'}`,
+    );
+    e.noResponse = !answered;
+    throw e;
   }
 }
 
@@ -145,27 +188,33 @@ export async function startStooq(): Promise<void> {
   if (!ENABLED) { console.log('[stooq] Disabled'); return; }
 
   async function fetchAll(): Promise<void> {
-    const failures: string[] = [];
-    for (const sym of Object.keys(SYMBOLS)) {
+    const failures: StooqFailure[] = [];
+    const symbols = Object.keys(SYMBOLS);
+    let attempted = 0;
+    let silentInARow = 0;
+    for (const sym of symbols) {
+      attempted++;
       try {
         await fetchQuote(sym);
+        silentInARow = 0;
       } catch (err: any) {
-        failures.push(err?.message ?? String(err));
+        const msg: string = err?.message ?? String(err);
+        const noResponse = err instanceof StooqParseError && err.noResponse;
+        // The symbol prefix is dropped so the same cause groups as one.
+        const prefix = `${sym}: `;
+        failures.push({ symbol: sym, reason: msg.startsWith(prefix) ? msg.slice(prefix.length) : msg, noResponse });
+        silentInARow = noResponse ? silentInARow + 1 : 0;
+        if (silentInARow >= MAX_CONSECUTIVE_NO_RESPONSE) break;
       }
       await new Promise(r => setTimeout(r, 800)); // 800ms between requests
     }
 
-    const total = Object.keys(SYMBOLS).length;
-    if (failures.length === 0) {
+    const total = symbols.length;
+    const skipped = total - attempted;
+    if (failures.length === 0 && skipped === 0) {
       onHealth?.({ ok: true });
     } else {
-      // One reason, not twelve: they are the same failure repeated per symbol.
-      onHealth?.({
-        ok: false,
-        reason:
-          `${failures.length}/${total} symbols failed. ${failures[0]}` +
-          (failures.length > 1 ? ` (+${failures.length - 1} more, same cause)` : ''),
-      });
+      onHealth?.({ ok: false, reason: summarizeStooqFailures(failures, total, skipped) });
     }
   }
 
