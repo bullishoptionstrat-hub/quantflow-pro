@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { createClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import { boundedFetch } from '../persistence/boundedFetch';
+import type { SocketRefusalCategory } from './socketRefusals';
 
 const supabaseUrl = process.env.SUPABASE_URL || '';
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY || '';
@@ -294,7 +295,12 @@ export interface SocketIdentity {
 
 export type SocketAuthResult =
   | { ok: true; identity: SocketIdentity }
-  | { ok: false; reason: string };
+  /**
+   * `reason` is what the client is told and is always "Unauthorized".
+   * `category` is for the server's log only (`socketRefusals.ts`) and must
+   * never be sent to the caller.
+   */
+  | { ok: false; reason: 'Unauthorized'; category: SocketRefusalCategory };
 
 /** What a client may put in `io(url, { auth })`. */
 export interface SocketHandshakeAuth {
@@ -308,6 +314,7 @@ export async function authenticateSocket(
   auth: SocketHandshakeAuth = {},
 ): Promise<SocketAuthResult> {
   const token = typeof auth.token === 'string' ? auth.token.trim() : '';
+  let tokenOutcome: 'NONE' | 'REJECTED' | 'UNVERIFIABLE' = token ? 'UNVERIFIABLE' : 'NONE';
 
   if (token && supabase) {
     // Same cache as the HTTP tier, for the same reason: `socket.ts` passes
@@ -325,6 +332,11 @@ export async function authenticateSocket(
         cacheUser(token, user);
         return { ok: true, identity: { user, demo: false } };
       }
+      // Only the verifier's own 4xx is a statement about the token. A network
+      // failure comes back from supabase-js as an error too, not a throw, and
+      // calling that "rejected" would send an operator after the wrong problem.
+      const status = (error as { status?: unknown } | null)?.status;
+      tokenOutcome = !error || (typeof status === 'number' && status >= 400 && status < 500) ? 'REJECTED' : 'UNVERIFIABLE';
     } catch {
       // Fall through to the demo check, then to refusal. A token that cannot be
       // verified is not a token — including when Supabase itself is unreachable.
@@ -338,7 +350,42 @@ export async function authenticateSocket(
     return { ok: true, identity: { demo: true } };
   }
 
-  return { ok: false, reason: 'Unauthorized' };
+  return { ok: false, reason: 'Unauthorized', category: refusalCategory(tokenOutcome, asksForDemo) };
+}
+
+/**
+ * Which condition refused a handshake, for the server log. A token's fate
+ * outranks the demo ask: it is the more specific thing the caller tried.
+ */
+export function refusalCategory(
+  tokenOutcome: 'NONE' | 'REJECTED' | 'UNVERIFIABLE', asksForDemo: boolean,
+): SocketRefusalCategory {
+  if (tokenOutcome === 'REJECTED') return 'TOKEN_REJECTED';
+  if (tokenOutcome === 'UNVERIFIABLE') return 'VERIFIER_UNAVAILABLE';
+  return asksForDemo ? 'DEMO_DISABLED' : 'NO_CREDENTIALS';
+}
+
+interface GateSocket {
+  handshake: { auth?: SocketHandshakeAuth; headers: { origin?: unknown } };
+  data: { identity?: SocketIdentity };
+}
+
+/**
+ * The `io.use` handshake middleware. The refusal's category and the caller's
+ * Origin go to `note` (the server log, rate-limited); the caller is told
+ * "Unauthorized" and nothing else. The token is never handed to `note`.
+ */
+export function socketGate(note: (category: SocketRefusalCategory, origin: unknown) => void) {
+  return async (socket: GateSocket, next: (err?: Error) => void): Promise<void> => {
+    const result = await authenticateSocket(socket.handshake.auth ?? {});
+    if (!result.ok) {
+      note(result.category, socket.handshake.headers.origin);
+      next(new Error('Unauthorized'));
+      return;
+    }
+    socket.data.identity = result.identity;
+    next();
+  };
 }
 
 /** Whether socket auth can succeed at all, for the boot-time warning. */

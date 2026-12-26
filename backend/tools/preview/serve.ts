@@ -14,7 +14,7 @@
  * Both halves come off one origin, so the pages' same-origin `/api/*` calls
  * resolve with no proxy and no CORS.
  *
- * **The handshake gate is imported, not reimplemented.** `authenticateSocket`
+ * **The handshake gate is imported, not reimplemented.** `socketGate` (over `authenticateSocket`)
  * is the same function `server.ts` installs, so the demo path this exercises
  * is the shipped one. A preview that approximated the gate would be the exact
  * kind of second copy that goes quietly stale — and this repo already has a
@@ -32,7 +32,8 @@ import { createServer } from 'node:http';
 import { readFileSync, existsSync, readdirSync, copyFileSync, mkdirSync } from 'node:fs';
 import { extname, join, resolve, basename } from 'node:path';
 import { Server as SocketServer } from 'socket.io';
-import { authenticateSocket } from '../../src/middleware/auth';
+import { socketGate } from '../../src/middleware/auth';
+import { noteSocketRefusal } from '../../src/middleware/socketRefusals';
 
 function arg(flag: string, fallback: string): string {
   const i = process.argv.indexOf(flag);
@@ -142,10 +143,7 @@ const server = createServer((req, res) => {
 
 const io = new SocketServer(server, { cors: { origin: true, credentials: true } });
 
-io.use(async (socket, next) => {
-  const result = await authenticateSocket(socket.handshake.auth ?? {});
-  next(result.ok ? undefined : new Error(result.reason));
-});
+io.use(socketGate(noteSocketRefusal));
 
 const captured = (routes['/api/flow'] as { data?: unknown[] } | undefined)?.data ?? [];
 
