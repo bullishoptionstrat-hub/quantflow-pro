@@ -3,6 +3,7 @@ import { FlowFeed } from '@/components/flow/FlowFeed'
 import { UnusualActivity } from '@/components/flow/UnusualActivity'
 import { TradierHeldBanner } from '@/components/flow/TradierHeldBanner'
 import { ContractLeaders } from '@/components/flow/ContractLeaders'
+import { PremiumTimeline } from '@/components/flow/PremiumTimeline'
 
 export default function FlowPage() {
   return (
@@ -20,6 +21,7 @@ export default function FlowPage() {
       <UnusualActivity />
       <FlowFeed />
       <ContractLeaders />
+      <PremiumTimeline />
     </div>
   )
 }
