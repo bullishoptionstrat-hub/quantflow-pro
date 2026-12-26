@@ -104,6 +104,7 @@ Phases 1–6 are $0 and need no user decision. Later phases name what blocks the
 - Each has a pre-registration written **before** any replay.
 - **Acceptance:** the same test families as Sweep and Reclaim.
 - **Blocked by:** the user approving the definitions, a light decision.
+- **Status (2026-12-24):** definitions adopted as frozen hypotheses on the operator's delegation (`docs/DECISIONS_2026-12-24.md`): `research/hypotheses/P-001` (ORB), `P-002` (intraday momentum), `P-003` (spring / failed auction), pinned by hash in `backend/test/playbookHypotheses.test.ts`. The P-002 detector is built (`backend/src/playbooks/intradayMomentum.ts`); P-001 and P-003 detectors are not. No real bars have been run through any of them.
 
 ### Phase 4: event-driven backtester ($0, no decision). **Implemented; not run on real bars.**
 - **Goal:** one engine runs a playbook bar by bar, with orders and fills through the same paper OMS code as Phase 5. Research and paper then cannot diverge (the LEAN/Nautilus idea).
