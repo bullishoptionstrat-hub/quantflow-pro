@@ -248,3 +248,38 @@ of this is combined with fidelity into one score.
 `LEGAL_INTERPRETATION_REQUIRED`, and `importPermitted` refuses both. The
 decision packet §28 asks for comes after the exit gate, and the gate cannot
 pass while the primary documents are unread.
+
+## 8. Decision 2026-12-24 — the single next spend
+
+**Recommendation: ThetaData "Options Standard", about $80/month (SEARCH_ONLY; read from the vendor's pricing page summary on 2026-12-24, not from a contract). Nothing has been purchased.**
+
+### Where things stand
+
+- **Live trades are covered.** The Tradier options stream is VALIDATED and admitted (about 35,000 prints a day). A second live OPRA feed would duplicate it.
+- **History is not covered.** H-001-v2's confirmatory window (2026-01-02..2026-06-30) and every playbook backtest need historical OPRA trades with the NBBO in force at each trade. Tradier's stream starts when it connects and nothing in this tree holds the past.
+- **The underlying mark is weak.** Twelve Data serves 2 of 10 watched symbols over its socket; the other 8, SPY included, refresh over REST every 19 minutes. That is longer than the M15 horizon.
+- **Cboe's CDN returns 403 from Render, Polygon's plan is not entitled to options, and FMP refuses several endpoints.**
+
+### Candidates (all prices SEARCH_ONLY, read 2026-12-24)
+
+| Vendor | Plan and price | What it adds here | Licensing notes |
+|---|---|---|---|
+| ThetaData | Options Value $40/mo; **Standard $80/mo**; Pro $160/mo | Standard: every OPRA trade and NBBO quote since 2012, tick trades, IV and first-order greeks, real-time | Retail pricing. OPRA fees are passed through by user category; the vendor's own guide lists professional internal use at $31.50 per user/month. Non-professional vs. professional status and non-display use have to be confirmed with the vendor in writing. |
+| Databento | OPRA Standard $199/mo | Real-time plus historical OPRA (L1 BBO last 12 months on Standard) | Licensed distributor; OPRA's own fees are separate. |
+| Massive (Polygon) | Options plans around $199/mo for real-time | Real-time trades and quotes; history | Current key is not entitled to options (measured 403). |
+| Tradier | already held | Live stream (validated); REST chains and equity quotes | Brokerage-account data; see §1 on non-display use. |
+| Twelve Data paid | Grow/Pro tiers | More credits and socket symbols for the underlying mark; no options | Retention clause still UNVERIFIED (see `rights.ts`). |
+| Cboe DataShop | per-dataset purchase | Historical options files | Not priced here; per-file purchases suit a one-off study, not a running terminal. |
+| FlashAlpha, MarketData.app, Schwab, Tastytrade | free or low tiers | Chain snapshots and GEX summaries | Chain snapshots are `synthetic` by this repo's definition and cannot feed the track record. |
+
+### Why ThetaData Standard
+
+1. **It unblocks what is actually blocked.** The binding constraint is history, not live data. Standard is the cheapest tier listed with tick trades and NBBO back to 2012, which is what H-001-v2 §H's causal-quote rule needs.
+2. **It costs less than half of the next option** that covers history ($80 vs $199), and the program has no registered result yet that would justify more.
+3. **It is reversible.** Monthly billing; nothing in the tree depends on it until an importer is written.
+
+### What it does not settle
+
+- **OPRA non-display use (§1).** Running the engine, scorer and grader over OPRA data is non-display processing whatever the vendor's plan price is. The operator must confirm their OPRA category (non-professional, internal use) with the vendor before any purchase.
+- **The underlying mark.** The $0 next step is to read equity quotes from Tradier's REST API, which the brokerage account already entitles, and register Tradier as a second mark source (ROADMAP 1.3). It has not been done here because no Tradier quote has been read from this container (the host is refused), and a mark source that has never returned a price is not registered in this repo.
+- **Nothing is imported until `rights.ts` carries the vendor's terms quoted verbatim** and the §17 import gate passes on a sample.

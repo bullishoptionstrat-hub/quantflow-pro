@@ -18,6 +18,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const KEY = 'abcdef0123456789abcdef0123456789';
+// The counts below are the connector's own list, so removing a dead series
+// does not mean rewriting every assertion that mentions how many there are.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const N: number = require('../src/ingestion/connectors/fred').FRED_SERIES_IDS.length;
+
+test('the series list carries no id FRED has withdrawn', () => {
+  // FRED answers 404 for GOLDAMGBD228NLBM (checked 2026-12-25). Asking for it
+  // every cycle kept the source degraded for a reason no key can fix.
+  const ids: readonly string[] = require('../src/ingestion/connectors/fred').FRED_SERIES_IDS;
+  assert.ok(!ids.includes('GOLDAMGBD228NLBM'));
+  assert.ok(ids.length > 0);
+});
 
 test('a rejected key is reported, and names itself as the likely cause', async () => {
   const fred = load({ status: 400, body: { error_message: 'Bad Request. The value for variable api_key is not registered.' } });
@@ -27,7 +39,7 @@ test('a rejected key is reported, and names itself as the likely cause', async (
 
   const last = seen[seen.length - 1];
   assert.equal(last.ok, false, 'a cycle where every series failed is not ok');
-  assert.match(last.reason, /10\/10 series failed/);
+  assert.match(last.reason, new RegExp(`${N}/${N} series failed`));
   assert.match(last.reason, /FRED_API_KEY is not accepted/);
   assert.match(last.reason, /not registered/, "the vendor's own words must survive");
 });
@@ -58,7 +70,7 @@ test('a healthy cycle reports ok and populates the cache', async () => {
 
   assert.equal(seen[seen.length - 1].ok, true);
   const data = fred.getMacroData();
-  assert.equal(data.length, 10, 'all ten series should be cached');
+  assert.equal(data.length, N, 'every requested series should be cached');
   const ffr = data.find((s: any) => s.seriesId === 'FEDFUNDS');
   assert.equal(ffr.value, 4.12);
   assert.equal(ffr.previousValue, 4.37);
@@ -86,9 +98,9 @@ test('a partial failure is not reported as a total one', async () => {
   await fred.startFRED();
 
   const last = seen[seen.length - 1];
-  assert.equal(last.ok, true, 'nine of ten series arrived — the source is contributing');
+  assert.equal(last.ok, true, 'all but one series arrived — the source is contributing');
   assert.equal(last.degraded, true, 'and it must say so rather than reporting nothing wrong');
-  assert.match(last.reason, /1\/10 series failed/);
+  assert.match(last.reason, new RegExp(`1/${N} series failed`));
   assert.ok(!/FRED_API_KEY is not accepted/.test(last.reason));
 });
 
@@ -102,7 +114,7 @@ test('every series failing is reported as a failure, and points at the key', asy
   const last = seen[seen.length - 1];
   assert.equal(last.ok, false, 'a source contributing nothing is not "connected"');
   assert.ok(!last.degraded);
-  assert.match(last.reason, /10\/10 series failed/);
+  assert.match(last.reason, new RegExp(`${N}/${N} series failed`));
   assert.match(last.reason, /FRED_API_KEY is not accepted/);
 });
 

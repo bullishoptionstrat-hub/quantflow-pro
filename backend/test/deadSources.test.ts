@@ -205,6 +205,65 @@ function freshRequire(path: string, axiosStub: any) {
   }
 }
 
+async function loadStooqWithGet(get: (url: string) => Promise<unknown>) {
+  return freshRequire('../src/ingestion/connectors/stooq', { default: { get }, get });
+}
+
+function timeoutError(): Error {
+  // What axios throws when nothing comes back: a message and a code, no response.
+  const err: any = new Error('timeout of 6000ms exceeded');
+  err.code = 'ECONNABORTED';
+  return err;
+}
+
+test('a host that does not answer stops the cycle after three silent requests', async () => {
+  let calls = 0;
+  const stooq = await loadStooqWithGet(async () => { calls++; throw timeoutError(); });
+  const seen: any[] = [];
+  stooq.onStooqHealth((h: any) => seen.push(h));
+  await stooq.startStooq();
+
+  assert.equal(calls, stooq.MAX_CONSECUTIVE_NO_RESPONSE, 'it must not spend ~80s timing out on all twelve');
+  const last = seen[seen.length - 1];
+  assert.equal(last.ok, false);
+  assert.match(last.reason, /^3\/12 symbols failed: 3× no response from stooq\.com — timeout of 6000ms exceeded/);
+  assert.match(last.reason, /9 not attempted after 3 consecutive requests got no response/);
+  assert.equal(stooq.getStooqQuotes().size, 0);
+});
+
+test('an answered refusal does not count toward the silent run', async () => {
+  // A 403 is the server speaking. Only requests that got nothing back stop the cycle.
+  let calls = 0;
+  const stooq = await loadStooqWithGet(async () => {
+    calls++;
+    if (calls % 2 === 0) throw timeoutError();
+    const err: any = new Error('Request failed with status code 403');
+    err.response = { status: 403 };
+    throw err;
+  });
+  const seen: any[] = [];
+  stooq.onStooqHealth((h: any) => seen.push(h));
+  await stooq.startStooq();
+
+  assert.equal(calls, 12, 'alternating answered and silent failures never reach three silent in a row');
+  const reason = seen[seen.length - 1].reason;
+  assert.match(reason, /^12\/12 symbols failed: /);
+  assert.match(reason, /6× HTTP 403 — Request failed with status code 403/);
+  assert.match(reason, /6× no response from stooq\.com — timeout of 6000ms exceeded/);
+  assert.doesNotMatch(reason, /not attempted/);
+  assert.doesNotMatch(reason, /same cause/);
+});
+
+test('the summary counts each distinct cause instead of assuming one', async () => {
+  const { summarizeStooqFailures } = await loadStooqWithResponse('');
+  const r = summarizeStooqFailures([
+    { symbol: 'a', reason: 'x', noResponse: false },
+    { symbol: 'b', reason: 'y', noResponse: false },
+    { symbol: 'c', reason: 'x', noResponse: false },
+  ], 12, 0);
+  assert.equal(r, '3/12 symbols failed: 2× x; 1× y');
+});
+
 async function loadStooqWithResponse(body: string) {
   return freshRequire('../src/ingestion/connectors/stooq', {
     default: { get: async () => ({ data: body }) },
