@@ -25,7 +25,7 @@ import {
 
 /** The connector source string that maps to a dataset id. */
 function sourceFor(datasetId: string): string {
-  const source = ['yahoo', 'finnhub', 'tradier', 'polygon', 'cboe', 'occ', 'twelvedata', 'eventregistry']
+  const source = ['yahoo', 'finnhub', 'tradier', 'polygon', 'cboe', 'occ', 'twelvedata', 'eventregistry', 'alpaca']
     .find((s) => datasetIdForSource(s) === datasetId);
   assert.ok(source, `no connector source maps to ${datasetId}`);
   return source!;
@@ -58,6 +58,10 @@ const OWNER_FILE: Record<string, string> = {
   YAHOO_QUOTES: join('ingestion', 'connectors', 'yahoo.ts'),
   FINNHUB_QUOTES: join('ingestion', 'connectors', 'finnhub.ts'),
   EVENT_REGISTRY_NEWS: join('ingestion', 'connectors', 'eventRegistry.ts'),
+  // Not a connector: the bar-import CLI's fetcher. The CLI asks
+  // mayOperateConnector('alpaca') first, which the loop above checks refuses
+  // wherever ALPACA_BARS is display-prohibited.
+  ALPACA_BARS: join('market', 'alpacaBars.ts'),
 };
 
 /**

@@ -250,6 +250,36 @@ export const DATASETS: readonly DatasetRights[] = [
       'Environment. Read through Firecrawl; the host is refused here.',
   },
   {
+    id: 'ALPACA_BARS',
+    label: 'Alpaca historical stock bars (1-minute, IEX or SIP feed)',
+    host: 'data.alpaca.markets',
+    // The CLI (tools/research/alpacaBars.ts) writes a local CSV for the
+    // trader's own replay; nothing from it reaches the database or a page.
+    display: { PRIVATE_RESEARCH: 'UNVERIFIED', PUBLIC_COMMERCIAL: 'PROHIBITED' },
+    persist: { PRIVATE_RESEARCH: 'UNVERIFIED', PUBLIC_COMMERCIAL: 'PROHIBITED' },
+    quotedRestriction:
+      '(i) if you are an individual, you may use Market Data solely for your personal, ' +
+      'non-commercial purposes; (ii) if you are an entity, you may use Market Data solely ' +
+      'for your internal business purposes through your Authorized Users; and (iii) you ' +
+      'may not Redistribute Market Data. … receive and use Market Data solely for the uses ' +
+      'set out in your Use Declaration … within 5 business days delete all affected ' +
+      'Market Data in your possession or control (including stored and historical copies) ' +
+      '… make Market Data available through any Machine Context Interface or to any AI ' +
+      'Tool that may retain, train on or use Market Data for its own purposes',
+    termsUrl:
+      'https://files.alpaca.markets/disclosures/library/Alpaca+-+Market+Data+-+Master+Services+Agreement.pdf',
+    termsReadAt: '2026-12-27',
+    basis:
+      'Master Market Data Services User Agreement (last updated Oct 19, 2026), Section 6(b), ' +
+      '9(a), 9(i) and 20(d). The licence runs to the uses in the account holder\'s own Use ' +
+      'Declaration and to Product T&Cs for the Basic plan, neither of which code can read, so ' +
+      'private use is UNVERIFIED rather than PERMITTED. Redistribution is forbidden outright, ' +
+      'so anything shown or kept for third parties is PROHIBITED. Stored copies must be ' +
+      'deleted on termination, which a database here could not honour; the CLI writes a ' +
+      'local file only. Read through Firecrawl; the host is refused by this container\'s ' +
+      'network policy.',
+  },
+  {
     id: 'TWELVEDATA_QUOTES',
     label: 'Twelve Data spot quotes (REST + WebSocket)',
     host: 'api.twelvedata.com',
@@ -540,6 +570,9 @@ const SOURCE_TO_DATASET: Readonly<Record<string, string>> = {
   treasury: 'TREASURY_FISCALDATA',
   cftc: 'CFTC_COT',
   eia: 'EIA_OPEN_DATA',
+  // Not an ingestion source: the bar-import CLI asks the connector gate under
+  // this name, so the same rule that stops a connector stops the fetch.
+  alpaca: 'ALPACA_BARS',
 };
 
 export function datasetIdForSource(source: string): string | undefined {
