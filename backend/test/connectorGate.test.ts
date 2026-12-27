@@ -251,6 +251,7 @@ const SOURCE_FOR_DATASET: Record<string, string> = {
   TREASURY_FISCALDATA: 'treasury',
   CFTC_COT: 'cftc',
   EIA_OPEN_DATA: 'eia',
+  ALPACA_BARS: 'alpaca',
   TRADIER_STREAM: 'tradier',
   POLYGON_OPTIONS: 'polygon',
   CBOE_CDN_DELAYED_CHAIN: 'cboe',

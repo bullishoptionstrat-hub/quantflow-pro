@@ -61,3 +61,34 @@ because the hosts are refused here.
 
 None for the two sources added here. Every other disabled connector names its
 enabling variable on the Settings page.
+
+## Alpaca historical 1-minute bars (2026-12-27)
+
+`npm run research:alpaca-bars` (backend) writes SPY/QQQ minute bars as the CSV
+`/setups` accepts, plus a `manifest.json`. It is a CLI, not a connector:
+nothing is stored in the database. Read through Firecrawl on 2026-12-27; both
+`data.alpaca.markets` and `alpaca.markets` are refused by this container.
+
+- **Entitlement (docs page "About Market Data API").** The free Basic plan
+  covers US stocks and ETFs with historical data "Since 2016", a "Historical
+  data limitation" of "latest 15 minutes", real-time coverage from IEX only,
+  and 200 historical calls a minute. Alpaca's FAQ says the historical `feed`
+  parameter defaults to `iex`; this tool has no default and records the feed.
+- **Terms (Master Market Data Services User Agreement, last updated Oct 19,
+  2026).** Section 6(b): an individual may use Market Data "solely for your
+  personal, non-commercial purposes", within the uses in the account holder's
+  Use Declaration, and "you may not Redistribute Market Data". 20(d): on
+  termination, delete stored and historical copies within 5 business days.
+  9(i): Market Data may not be made available "through any Machine Context
+  Interface or to any AI Tool that may retain, train on or use Market Data for
+  its own purposes" unless the Product T&Cs permit it. The Basic plan's Product
+  T&Cs were not read.
+- **Classification.** `ALPACA_BARS` is UNVERIFIED for DISPLAY and PERSIST in
+  `PRIVATE_RESEARCH` (the licence turns on a Use Declaration code cannot read)
+  and PROHIBITED for both in `PUBLIC_COMMERCIAL` (redistribution). The CLI
+  asks the connector gate first, so it refuses to run in commercial mode.
+- **9(i) is why no sample was pulled through an AI tool.** The data host is
+  refused here, and fetching bars through an MCP connector into an assistant's
+  context to run the playbooks would be the use 9(i) restricts. A person runs
+  the CLI on their own machine. No CLI or route runs P-001..P-003 over a file
+  yet; the detectors in `src/playbooks/` are called from tests only.

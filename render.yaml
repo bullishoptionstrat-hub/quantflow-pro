@@ -66,9 +66,14 @@ services:
       # display in PUBLIC_COMMERCIAL and the connector never starts there.
       - key: EVENT_REGISTRY_API_KEY
         sync: false
-      # ALPACA_KEY / ALPACA_SECRET were declared here and read by nothing —
-      # there is no Alpaca connector in `backend/src`. Removed rather than
-      # left as a slot an operator might fill.
+      # Alpaca historical 1-minute bars, read by src/market/alpacaBars.ts for
+      # the `research:alpaca-bars` CLI only (no connector, nothing persisted).
+      # ALPACA_BARS is UNVERIFIED in PRIVATE_RESEARCH and PROHIBITED in
+      # PUBLIC_COMMERCIAL — see src/provenance/rights.ts.
+      - key: ALPACA_KEY
+        sync: false
+      - key: ALPACA_SECRET
+        sync: false
 
       # ── Free-tier connectors ────────────────────────────────────────────
       # Every one of these was read by `src/ingestion/connectors/*` and
