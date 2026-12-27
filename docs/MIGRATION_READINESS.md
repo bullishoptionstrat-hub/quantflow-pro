@@ -122,3 +122,43 @@ The function pins `search_path = ''` (verified in `pg_proc.proconfig` after appl
 | `anon` reads | 0 rows |
 
 After the probe: `journal_entries` holds 0 rows and `relforcerowsecurity` is true. `test-pg/journalEntries.pg.test.ts` still has not run, because no PostgREST binary is available in this container; the probe above covers the same policies directly in SQL.
+
+## 4. `supabase/migrations/20261227120000_tradier_tape.sql` (applied 2026-12-27; production records it as version `20261227185929`)
+
+Creates `tradier_tape_batches` (the raw Tradier tape, one gzip-NDJSON batch per
+row), its write-once trigger (`enforce_tape_immutability`, `search_path = ''`),
+forced default-deny RLS with grants revoked from `anon` and `authenticated`, and
+the `tradier_tape_usage` view (`security_invoker = true`, grants revoked) that
+the recorder reads at start to enforce `TAPE_MAX_BYTES`. Additive: nothing
+existing is altered.
+
+**Applied through the Supabase MCP `apply_migration` tool** (the file's
+`begin;`/`commit;` dropped, since the tool runs the statements itself).
+
+**Verified with a rolled-back probe** (one `do` block that raises at the end, so
+every insert was undone):
+
+| probe | result |
+|---|---|
+| well-formed batch insert (bytea sent as `\x`-hex text, as PostgREST does) | accepted |
+| `tradier_tape_usage.batches` after it | 1 |
+| update of a batch | refused (write-once) |
+| delete of a batch | refused (write-once) |
+| second batch with the same `sha256` | refused (unique) |
+| `payload_bytes` ≠ `octet_length(payload)` | refused |
+| `source` other than `tradier` | refused |
+| `last_trade_at` before `first_trade_at` | refused |
+| `print_count = 0` | refused |
+| `anon` SELECT/INSERT on the table, `authenticated` SELECT on the view | false / false / false |
+| RLS enabled / forced | true / true |
+| trigger function config | `search_path=""` |
+| view options | `security_invoker=true` |
+
+After the probe the table and the view report 0 batches, and `signal_history`
+is unchanged (68,984 rows). The security advisor's only new finding is the
+expected `rls_enabled_no_policy` INFO on `tradier_tape_batches`. This is
+default-deny: the service role is the only writer and reader.
+
+**Not verified here:** an insert through PostgREST itself (no PostgREST binary in
+this container; `test:pg` does not cover this table yet), and a real Tradier
+print, because no production session has reached `VALIDATED`.

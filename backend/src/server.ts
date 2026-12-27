@@ -37,7 +37,7 @@ import { createServer } from 'http';
 import { Server } from 'socket.io';
 import cors from 'cors';
 import helmet from 'helmet';
-import { startIngestion } from './ingestion/index';
+import { startIngestion, flushTapeAtShutdown } from './ingestion/index';
 import { startEnrichment } from './enrichment/index';
 import flowRouter from './routes/flow';
 import darkpoolRouter from './routes/darkpool';
@@ -251,7 +251,8 @@ const shutdown = makeShutdown({
   // Not awaited to completion: a keep-alive client can hold `close` open
   // indefinitely, and the drain's own deadline is the bound that matters.
   closeServer: async () => { io.close(); httpServer.closeIdleConnections?.(); },
-  drain: drainWrites,
+  // Write the tape's buffer first, so its batch is among the writes drained.
+  drain: (ms) => { flushTapeAtShutdown(); return drainWrites(ms); },
   exit: (code) => process.exit(code),
 });
 process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
