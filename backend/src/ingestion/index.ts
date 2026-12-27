@@ -25,6 +25,7 @@ import {
 import { marketDateOf } from '../market/civil';
 import { probeAll, type EntitlementResult } from './entitlement';
 import { resolveMark, markSourceStandings, markRightsClass } from './markSources';
+import { startTradierQuotes, tradierQuoteHealth } from './tradierQuotes';
 import {
   CoverageRecorder, recoverMissedWindow, CoverageLedger,
   type CoverageSample,
@@ -564,6 +565,7 @@ export function getIngestionStatus() {
      * single refusal still grades nothing.
      */
     markSources: markSourceStandings(),
+    tradierQuotes: tradierQuoteHealth(),
     /**
      * Which option contracts the Tradier stream is subscribed to, by rule.
      * A signal on a contract outside it is never observed, so the record
@@ -1194,6 +1196,10 @@ function startTradierIngestion(): void {
     startSimulationFeed();
     return;
   }
+
+  // A candidate second mark source for the grader. `markSources.ts` registers
+  // it only after this has parsed a dated price — see tradierQuotes.ts.
+  startTradierQuotes(tradierGet, WATCHED_SYMBOLS);
 
   const BASE_RETRY_MS = 30_000;
   const MAX_RETRY_MS = 10 * 60_000;
