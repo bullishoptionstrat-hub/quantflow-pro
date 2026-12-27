@@ -30,8 +30,10 @@ test('the registry is short, and the guard says so out loud', () => {
   // Not a style assertion — a claim about the world. Finnhub is PROHIBITED for
   // PERSIST by its own quoted clause, Yahoo is PROHIBITED for DISPLAY before
   // the question arises, Polygon's plan here serves end-of-day aggregates that
-  // cannot mark an M15 checkpoint, and Tradier has no token and no REST quote
-  // helper. A vendor path that has never returned a price is not a fallback.
+  // cannot mark an M15 checkpoint, and Tradier is listed but gated: it is
+  // registered only once this process has parsed a dated quote from it
+  // (`tradierQuotes.test.ts`), and no test here has. A vendor path that has
+  // never returned a price is not a fallback.
   //
   // If this list grows, that is good news and this test should be updated with
   // the reason. What it must never do is grow silently: "ranked list" implying

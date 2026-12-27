@@ -27,13 +27,20 @@
  * fallback; it is a check with nothing to check. So the *mechanism* is ranked
  * and the *registry* is short, and those are different claims.
  *
- * Register Tradier here when a token exists — it is `PERMITTED` for PERSIST in
- * `PRIVATE_RESEARCH` and would rank above Twelve Data automatically.
+ * **Tradier is listed, and gated on evidence.** Production holds a
+ * `TRADIER_TOKEN` and `tradierQuotes.ts` now polls its REST quotes,
+ * but listing is not registering: a source with an `observed` gate is
+ * registered — ranked, usable, named by `registeredMarkSources` — only once
+ * this process has parsed a dated price from it. Until then the registry is
+ * still exactly `['twelvedata']`, and `/api/health` says why under
+ * `ingestion.tradierQuotes`. Once observed it is `PERMITTED` for PERSIST in
+ * `PRIVATE_RESEARCH` and ranks above Twelve Data automatically.
  */
 import {
   classifySource, resolveBusinessMode, type BusinessMode, type RightsClass,
 } from '../provenance/rights';
 import { getSpotMark } from './connectors/twelveData';
+import { getTradierMark, tradierQuoteObserved } from './tradierQuotes';
 import type { Mark } from '../persistence/grader';
 
 interface MarkSource {
@@ -60,9 +67,29 @@ interface MarkSource {
   needs: readonly string[];
   /** Why this source can serve a mark at all. */
   note: string;
+  /**
+   * For a source not yet known to return a price: whether this process has
+   * observed one. Absent means the source is registered unconditionally.
+   * Until it answers true the source is not registered — not ranked, not
+   * listed by `registeredMarkSources`, not usable.
+   */
+  observed?: () => boolean;
 }
 
 const SOURCES: readonly MarkSource[] = [
+  {
+    source: 'tradier',
+    lookup: getTradierMark,
+    needs: ['TRADIER_TOKEN'],
+    observed: tradierQuoteObserved,
+    note:
+      'Tradier REST quotes (`/v1/markets/quotes`, `last` dated by its own ' +
+      '`trade_date`), polled once a minute for the watched underlyings. ' +
+      'PERMITTED for PERSIST in PRIVATE_RESEARCH under the account holder\'s ' +
+      'own agreement, so it ranks above Twelve Data — but only once this ' +
+      'process has parsed a dated price from it. Field semantics are read ' +
+      'from Tradier\'s documentation, not measured here.',
+  },
   {
     source: 'twelvedata',
     lookup: getSpotMark,
@@ -109,7 +136,13 @@ export interface MarkSourceStanding {
   credentialed: boolean;
   /** Variables it needs, so "not credentialed" names something actionable. */
   needs: readonly string[];
-  /** Both halves hold: this source could price a mark right now. */
+  /**
+   * Whether this source has returned a dated price in this process. Always
+   * true for an unconditionally registered source; for a gated one, false
+   * until it has, and a source that is not observed is not registered.
+   */
+  observed: boolean;
+  /** Every condition holds: this source could price a mark right now. */
   usable: boolean;
   /** The registry's note, or the rights reason when it is refused. */
   reason: string;
@@ -143,6 +176,7 @@ export function markSourceStandings(
       rightsOk: false,
       credentialed: false,
       needs: s.needs,
+      observed: s.observed === undefined || s.observed(),
       usable: false,
       reason: 'BUSINESS_MODE is set to an unrecognised value, so no rights ' +
               'decision can be made and no source may price a mark.',
@@ -153,6 +187,7 @@ export function markSourceStandings(
     const d = classifySource(s.source, 'PERSIST', m);
     const rightsOk = rankOf(d.rightsClass) !== null;
     const credentialed = s.needs.every((k) => (env[k] ?? '').trim().length > 0);
+    const observed = s.observed === undefined || s.observed();
     return {
       source: s.source,
       rightsClass: d.rightsClass,
@@ -162,11 +197,12 @@ export function markSourceStandings(
       // Both halves, reported separately above so the failing one is named.
       // "No mark source" is a useless answer; "twelvedata is permitted enough
       // and has no key" is one an operator can act on.
-      usable: rightsOk && credentialed,
-      reason: rightsOk
-        ? (credentialed ? s.note
-          : `${s.note} Not usable now: ${s.needs.join(', ')} unset.`)
-        : d.reason,
+      observed,
+      usable: rightsOk && credentialed && observed,
+      reason: !rightsOk ? d.reason
+        : !credentialed ? `${s.note} Not usable now: ${s.needs.join(', ')} unset.`
+          : !observed ? `${s.note} Not registered: it has not returned a dated price in this process.`
+            : s.note,
     };
   }).sort((a, b) => {
     const ra = rankOf(a.rightsClass) ?? Number.MAX_SAFE_INTEGER;
@@ -176,8 +212,13 @@ export function markSourceStandings(
 }
 
 /** The usable sources, best rights standing first. */
+/** Sources that are registered right now: unconditional ones, and gated ones that have returned a price. */
+function registered(): readonly MarkSource[] {
+  return SOURCES.filter((s) => s.observed === undefined || s.observed());
+}
+
 function orderedUsable(mode: BusinessMode): Array<MarkSource & { rightsClass: string }> {
-  return SOURCES
+  return registered()
     .map((s) => ({ ...s, rightsClass: classifySource(s.source, 'PERSIST', mode).rightsClass }))
     .filter((s) => rankOf(s.rightsClass) !== null)
     .sort((a, b) => rankOf(a.rightsClass)! - rankOf(b.rightsClass)!);
@@ -254,7 +295,7 @@ export function markRightsClass(
 
 /** Source ids in the registry, regardless of standing. For guards. */
 export function registeredMarkSources(): string[] {
-  return SOURCES.map((s) => s.source);
+  return registered().map((s) => s.source);
 }
 
 /** What each registered source needs, for the guard that mirrors the table. */
