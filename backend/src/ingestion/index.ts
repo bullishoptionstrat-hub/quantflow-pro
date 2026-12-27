@@ -32,7 +32,7 @@ import {
 } from '../persistence/coverage';
 import type { CollectionGap } from '../persistence/types';
 import {
-  ingestPrint, drainIdle, resetDaily, onSignal,
+  ingestPrint, drainIdle, resetDaily, onSignal, onAcceptedPrint,
   type RawPrint, type WireFlowEvent,
   unreadableExpiryCounts,
   unreadableTradeTimeCounts,
@@ -41,8 +41,9 @@ import {
 import { noteUnparsedFrame, unparsedFrameCounts } from './frameHealth';
 import { singleFlight, pollerHealth } from './singleFlight';
 import { watchLiveness } from './wsLiveness';
+import { TapeRecorder, supabaseTapeStore, tapeMaxBytes, type TapeStatus } from '../persistence/tape';
 import {
-  initPersistence, describePersistence, SignalGrader,
+  initPersistence, describePersistence, getSupabaseClient, SignalGrader,
   type RecoveryReport,
   type SignalRecord,
   type SignalStore,
@@ -786,6 +787,7 @@ export function startIngestion(io: any): void {
   ingestionActive = true;
 
   startSignalHistory();
+  startTapeRecorder();
 
   // Backfill simulated prints — only when SIMULATION_MODE is on (or demo forces it).
   seedInitialData();
@@ -1716,6 +1718,38 @@ let grader: SignalGrader | undefined;
 const RECOVERY_LIMIT = 500;
 
 let lastRecovery: RecoveryReport | undefined;
+
+// ─── Raw tape ───────────────────────────────────────────────────────────────
+
+let tapeRecorder: TapeRecorder | null = null;
+
+/**
+ * Record every Tradier print that passes the adapter seam, while the validator
+ * reads VALIDATED. See `persistence/tape.ts` for the rights, hold, durability
+ * and size rules; this only wires it to the seam and to a flush timer.
+ */
+function startTapeRecorder(): void {
+  const client = getSupabaseClient();
+  tapeRecorder = new TapeRecorder(supabaseTapeStore(client), {
+    mode: resolveBusinessMode(),
+    maxBytes: tapeMaxBytes(process.env),
+    isHeld: () => heldSources().has('tradier'),
+  });
+  void tapeRecorder.init();
+  const tape = tapeRecorder;
+  onAcceptedPrint((a) => tape.observe(a));
+  setInterval(singleFlight('tape:flush', () => tape.tick()), 15_000).unref();
+}
+
+/** `/api/health`'s `tape` block. Null before ingestion starts. */
+export function getTapeStatus(): TapeStatus | null {
+  return tapeRecorder ? tapeRecorder.status() : null;
+}
+
+/** Called once by the shutdown handler, before the drain: write what is buffered. */
+export function flushTapeAtShutdown(): void {
+  void tapeRecorder?.flush({ atShutdown: true });
+}
 
 /**
  * Subscribe the recorder and grader to the engine's output.

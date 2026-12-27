@@ -17,6 +17,7 @@
     "research:grid": "tsx tools/research/sensitivityGrid.ts",
     "research:alpaca-bars": "tsx tools/research/alpacaBars.ts",
     "collection:doctor": "tsx tools/collection/doctor.ts",
+    "tape:export": "tsx tools/tape/export.ts",
     "security:exposure": "tsx tools/security/exposure.ts ..",
     "security:verify": "tsx tools/security/verifyRevoked.ts",
     "typecheck:engine": "tsc --noEmit -p ../quantflow-modules/flow-engine/tsconfig.json"

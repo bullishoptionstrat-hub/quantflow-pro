@@ -33,6 +33,11 @@ services:
       # verifies every request, which is what happened before it existed — and
       # is what made a polling terminal rate-limit itself out of its own
       # session. An entry never outlives the token's own `exp`.
+      # Cap on the raw Tradier tape's stored compressed payload, in bytes
+      # (default 150000000). Past it the recorder refuses writes and says so
+      # on /api/health under `tape`; it never fills the database.
+      - key: TAPE_MAX_BYTES
+        value: "150000000"
       - key: AUTH_CACHE_TTL_SECONDS
         value: "30"
       # Shared secret a TradingView alert carries in its JSON body as `secret`

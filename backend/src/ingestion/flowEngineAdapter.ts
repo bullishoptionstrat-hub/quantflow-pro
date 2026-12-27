@@ -509,6 +509,31 @@ function notePrintAccepted(S: IngestorState, source: string): void {
   S.acceptedPrints[source] = { count: (prev ? prev.count : 0) + 1, lastAt: S.now() };
 }
 
+/**
+ * Tell print observers about a print that passed every check at the seam.
+ *
+ * Called at exactly the point `printActivity` counts, so the raw tape recorder
+ * sees the same prints the health board calls accepted, and none the seam
+ * refused. An observer that throws is logged and ignored: a recorder must
+ * never break the tape it is recording.
+ */
+export interface AcceptedPrint {
+  print: RawPrint;
+  /** The trade time the engine used (epoch ms). */
+  ts: number;
+  /** Receipt time stamped at the seam; undefined for replay. */
+  receivedAt: number | undefined;
+}
+export type PrintObserver = (p: AcceptedPrint) => void;
+
+function notifyPrintObservers(S: IngestorState, print: RawPrint, ts: number, receivedAt: number | undefined): void {
+  for (const fn of S.printObservers) {
+    try { fn({ print, ts, receivedAt }); } catch (err) {
+      console.error('[flowEngineAdapter] print observer threw:', err);
+    }
+  }
+}
+
 function printActivityOf(S: IngestorState): Record<string, { accepted: number; lastAcceptedAt: string }> {
   const out: Record<string, { accepted: number; lastAcceptedAt: string }> = {};
   for (const [source, { count, lastAt }] of Object.entries(S.acceptedPrints)) {
@@ -626,6 +651,7 @@ function ingestInto(S: IngestorState, print: RawPrint): WireFlowEvent[] {
   const ts = print.ts ?? S.now();
   S.lastPrintTs = Math.max(S.lastPrintTs, ts);
   notePrintAccepted(S, print.source);
+  notifyPrintObservers(S, print, ts, receivedAt);
   const symbol = occSymbol(print.root ?? print.symbol, print.expiry, print.right, print.strike);
 
   recordStats(S, symbol, print);
@@ -781,6 +807,8 @@ interface IngestorState {
   seq: number;
   lastPrintTs: number;
   readonly observers: SignalObserver[];
+  /** Told about every print that passed the seam's checks. */
+  readonly printObservers: PrintObserver[];
   readonly unreadableExpiries: Record<string, number>;
   /** The first malformed value seen per source, so the note can name the shape. */
   readonly unreadableExpirySample: Record<string, string>;
@@ -812,6 +840,8 @@ export interface Ingestor {
   resetDaily(): void;
   onSignal(fn: SignalObserver): void;
   clearSignalObservers(): void;
+  onAcceptedPrint(fn: PrintObserver): void;
+  clearPrintObservers(): void;
   unreadableExpiryCounts(): Record<string, { count: number; sample: string }>;
   unreadableTradeTimeCounts(): Record<string, { count: number; sample: string }>;
   printActivity(): Record<string, { accepted: number; lastAcceptedAt: string }>;
@@ -829,6 +859,7 @@ export function createIngestor(opts: IngestorOptions = {}): Ingestor {
     seq: 0,
     lastPrintTs: 0,
     observers: [],
+    printObservers: [],
     unreadableExpiries: {},
     unreadableExpirySample: {},
     unreadableTradeTimes: {},
@@ -843,6 +874,8 @@ export function createIngestor(opts: IngestorOptions = {}): Ingestor {
     resetDaily: () => resetDailyOf(S),
     onSignal: (fn) => { S.observers.push(fn); },
     clearSignalObservers: () => { S.observers.length = 0; },
+    onAcceptedPrint: (fn) => { S.printObservers.push(fn); },
+    clearPrintObservers: () => { S.printObservers.length = 0; },
     unreadableExpiryCounts: () => unreadableExpiryCountsOf(S),
     unreadableTradeTimeCounts: () => unreadableTradeTimeCountsOf(S),
     printActivity: () => printActivityOf(S),
@@ -876,6 +909,10 @@ export function drainIdle(quietMs = 500): WireFlowEvent[] { return live.drainIdl
 export function resetDaily(): void { live.resetDaily(); }
 
 export function onSignal(fn: SignalObserver): void { live.onSignal(fn); }
+/** Observe every print the live pipeline accepts at the seam. */
+export function onAcceptedPrint(fn: PrintObserver): void { live.onAcceptedPrint(fn); }
+/** Tests only. */
+export function __clearPrintObservers(): void { live.clearPrintObservers(); }
 
 /** Test seam. */
 export function __clearSignalObservers(): void { live.clearSignalObservers(); }

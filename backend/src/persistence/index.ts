@@ -6,7 +6,7 @@
  * it in a process that restarts every few minutes is the failure this module
  * exists to make impossible to have by accident.
  */
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { boundedFetch } from './boundedFetch';
 import { InMemorySignalStore } from './memoryStore';
 import { SupabaseSignalStore } from './supabaseStore';
@@ -27,6 +27,7 @@ export { classifyServiceKey, projectRefFromUrl,
 
 let store: SignalStore | undefined;
 let recorder: SignalRecorder | undefined;
+let client: SupabaseClient | undefined;
 let mode: BusinessMode | undefined;
 let serviceKey: ServiceKeyVerdict | undefined;
 let selection = {
@@ -59,12 +60,13 @@ export function initPersistence(env: NodeJS.ProcessEnv = process.env): {
     // to memory on a key this module merely *distrusts* would be a silent
     // substitution, and silent substitution is what this file exists to
     // prevent. What changes is the claim made about it.
-    store = new SupabaseSignalStore(createClient(url, key, {
+    client = createClient(url, key, {
       auth: { persistSession: false, autoRefreshToken: false },
       // Bounded, so a request the network swallows fails instead of stalling
       // grading forever. See boundedFetch.ts.
       global: { fetch: boundedFetch() },
-    }));
+    });
+    store = new SupabaseSignalStore(client);
     // `durable: true` used to follow from two non-empty strings, with the
     // reason "history survives restarts" — a capability read off configuration,
     // the same defect 1.1a removed from the doctor's check 2. The anon key and
@@ -99,6 +101,8 @@ export function initPersistence(env: NodeJS.ProcessEnv = process.env): {
 }
 
 export function getStore(): SignalStore | undefined { return store; }
+/** The Supabase client, when one is configured; the raw tape writes through it. */
+export function getSupabaseClient(): SupabaseClient | undefined { return client; }
 export function getRecorder(): SignalRecorder | undefined { return recorder; }
 
 /** Shape rendered into /api/health. */
@@ -127,6 +131,7 @@ export function describePersistence() {
 export function __resetPersistenceForTests(): void {
   store = undefined;
   recorder = undefined;
+  client = undefined;
   mode = undefined;
   selection = { kind: 'none', durable: false, reason: 'not initialised' };
 }

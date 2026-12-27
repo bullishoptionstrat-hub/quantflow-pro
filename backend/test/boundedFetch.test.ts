@@ -86,7 +86,9 @@ test('a hung store write fails, and the grader keeps the checkpoint pending', { 
 
 test('the persistence client is built with the bounded fetch', () => {
   const src = readFileSync(join(__dirname, '..', 'src', 'persistence', 'index.ts'), 'utf8');
-  const call = /new SupabaseSignalStore\(createClient\([\s\S]*?\}\)\)/.exec(src);
-  assert.ok(call, 'the store is still built from createClient in index.ts');
+  // One client serves the signal store and the raw tape, so both writers are bounded.
+  const call = /client = createClient\([\s\S]*?\}\);/.exec(src);
+  assert.ok(call, 'the client is built from createClient in index.ts');
+  assert.match(src, /new SupabaseSignalStore\(client\)/);
   assert.match(call[0], /global:\s*\{\s*fetch:\s*boundedFetch\(/);
 });
