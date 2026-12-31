@@ -254,7 +254,10 @@ export const DATASETS: readonly DatasetRights[] = [
     label: 'Alpaca historical stock bars (1-minute, IEX or SIP feed)',
     host: 'data.alpaca.markets',
     // The CLI (tools/research/alpacaBars.ts) writes a local CSV for the
-    // trader's own replay; nothing from it reaches the database or a page.
+    // trader's own replay; nothing from it reaches the database. Results
+    // derived from it reach a page only when the trader uploads the files to
+    // their own /setups session; `research/playbookRun.ts` classifies a
+    // supplied manifest there and refuses PROHIBITED (PUBLIC_COMMERCIAL).
     display: { PRIVATE_RESEARCH: 'UNVERIFIED', PUBLIC_COMMERCIAL: 'PROHIBITED' },
     persist: { PRIVATE_RESEARCH: 'UNVERIFIED', PUBLIC_COMMERCIAL: 'PROHIBITED' },
     quotedRestriction:
