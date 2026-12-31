@@ -301,6 +301,16 @@ test('an exit mark stamped before the checkpoint never observed it', async () =>
   now = T0 + 530 + M15;
   asOf = now - 19 * 60_000;
   await g.tick();
+  // Not final yet: a fresh mark could still land inside `maxLatenessMs`
+  // (graderMarkTiming.test.ts). Closing here lost rows the next poll could
+  // have graded — external audit, 2026-12-31.
+  assert.equal((await store.listOutcomes('k1')).length, 0, 'stale is not final at the first tick');
+
+  // Past the lateness bound with the price still stale, the row closes and
+  // names the mark it refused.
+  now = T0 + 530 + M15 + 31 * 60_000;
+  asOf = T0 + 530 + M15 - 19 * 60_000;
+  await g.tick();
 
   const [o] = await store.listOutcomes('k1');
   assert.equal(o!.label, 'UNGRADED', 'a stale mark must not produce a graded M15');
