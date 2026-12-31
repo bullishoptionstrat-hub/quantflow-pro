@@ -45,7 +45,9 @@ test('an empty list is no chunks, so no request with an empty in.() is made', ()
 test('every in.() the Supabase store builds is fed by inListChunks', () => {
   const src = readFileSync(path.join(__dirname, '../src/persistence/supabaseStore.ts'), 'utf8');
   const calls = [...src.matchAll(/\.in\('signal_key',\s*([^)]+)\)/g)].map((m) => m[1]!.trim());
-  assert.ok(calls.length >= 3, `expected the three in.() call sites, found ${calls.length}`);
+  // One site since 2026-12-31: the three outcome reads (track record,
+  // backtest, recovery) go through `readOutcomes`, which also pages each chunk.
+  assert.ok(calls.length >= 1, `expected an in.() call site, found ${calls.length}`);
   for (const arg of calls) assert.equal(arg, 'chunk', `an in.() is fed by ${arg}, not by a chunk`);
   const loops = src.match(/for \(const chunk of inListChunks\(/g) ?? [];
   assert.equal(loops.length, calls.length, 'each chunk must come from inListChunks, not a count-based slice');

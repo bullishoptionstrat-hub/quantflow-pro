@@ -12,6 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { postgrestStub } from './postgrestStub';
 import { SupabaseSignalStore } from '../src/persistence/supabaseStore';
 import { MIN_PUBLISHABLE_SAMPLE } from '../src/persistence/types';
 
@@ -20,34 +21,15 @@ const ENTRY = '2026-09-17T14:00:00.000Z';
 const EXIT = '2026-09-17T14:32:00.000Z';
 
 /**
- * A client that answers the two reads `backtest()` makes: a candidate scan of
- * `signal_history` and a chunked outcome read of `signal_outcomes`. The filter
- * builders (`gte`/`lte`/`eq`) are no-ops here — the store applies the string
- * constraints in process, and the numeric ones are exercised by the in-memory
- * suite — so this stub returns the fixture rows and lets `matchesScanner` do
- * the selecting, which is exactly the wire path.
+ * The shared PostgREST-shaped stub (`postgrestStub.ts`). The store now counts
+ * the candidates it reads and pages them, so a stub that ignored filters and
+ * answered counts with nothing would no longer reach the code under test.
  */
-function stubDb(rows: { signals: unknown[]; outcomes: unknown[] }): SupabaseClient {
-  const make = (table: string) => {
-    const builder: any = {
-      select: () => builder,
-      eq: () => builder,
-      neq: () => builder,
-      gte: () => builder,
-      lte: () => builder,
-      is: () => builder,
-      in: () => builder,
-      order: () => builder,
-      then: (resolve: (r: unknown) => unknown, reject?: (e: unknown) => unknown) => {
-        const reply = table === 'signal_history'
-          ? { data: rows.signals, error: null }
-          : { data: rows.outcomes, error: null };
-        return Promise.resolve(reply).then(resolve, reject);
-      },
-    };
-    return builder;
-  };
-  return { from: (t: string) => make(t) } as unknown as SupabaseClient;
+function stubDb(rows: { signals: Record<string, unknown>[]; outcomes: Record<string, unknown>[] }): SupabaseClient {
+  return postgrestStub({
+    signal_history: rows.signals.map((s) => ({ recorded_at: ENTRY, ...s })),
+    signal_outcomes: rows.outcomes.map((o, i) => ({ id: i + 1, superseded_at: null, ...o })),
+  });
 }
 
 /** A publishable, permitted, observed sample in the shapes PostgREST returns. */

@@ -22,7 +22,7 @@ import {
   type WriteVerdict,
 } from './identity';
 import {
-  emptyTally, tallyOutcome, tallyToRows, reportNotes, type OutcomeTally,
+  emptyTally, tallyOutcome, tallyToRows, reportNotes, completenessOf, type OutcomeTally,
 } from './trackRecordRows';
 import {
   assembleBacktest, matchesScanner,
@@ -245,12 +245,20 @@ export class InMemorySignalStore implements SignalStore {
     // in-memory cap, not of the record, so it cannot live in the shared list —
     // and the first version of this refactor dropped it entirely, which would
     // have let a retained-window rate present itself as the whole history.
+    // Nothing writes this map concurrently with the loop above, so the scan is
+    // the population by construction; the block is published so both stores
+    // answer the same question about themselves.
+    const excludedTotal = excluded.synthetic + excluded.eventTimeOnlyBasis + excluded.rightsRefused;
+    const scanned = this.signals.size;
+    const completeness = completenessOf(
+      { cutoff: null, scanned, counted: scanned }, excludedTotal, scanned - excludedTotal, tallies.values());
     return {
       generatedAt: new Date().toISOString(),
       rows,
       excluded,
       minSample: MIN_PUBLISHABLE_SAMPLE,
       notes: reportNotes(rows, excluded, this.evictionNotes()),
+      completeness,
     };
   }
 
