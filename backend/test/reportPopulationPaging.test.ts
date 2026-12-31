@@ -48,6 +48,25 @@ function fixture(n = 2_000) {
   return { signal_history, signal_outcomes };
 }
 
+test('a historical 58-minute win cannot unlock either M15 report across pages', async () => {
+  const db = fixture(30);
+  db.signal_outcomes[0]!.exit_mark_at = new Date(START + 58 * MIN).toISOString();
+  const store = new SupabaseSignalStore(postgrestStub(db, { maxRows: 7 }));
+  for (const r of [await store.trackRecord(), await store.backtest({})]) {
+    assert.equal(r.completeness.status, 'COMPLETE');
+    assert.equal(r.completeness.outcomes, 30);
+    assert.equal(r.completeness.graded, 29);
+    const row = r.rows[0]!;
+    assert.equal(row.nGraded, 29);
+    assert.equal(row.nUngraded, 1);
+    assert.equal(row.m15Window?.outside, 1);
+    assert.equal(row.suppressionReason, 'INSUFFICIENT_SAMPLE');
+    assert.equal(row.hitRate, undefined);
+    assert.equal(row.medianDirectionalReturn, undefined);
+    assert.match(r.notes.join(' '), /14–17 minutes.*1 outside/);
+  }
+});
+
 for (const cap of [100, 1_000, 5_000]) {
   test(`trackRecord reads every graded signal under a ${cap}-row server cap`, async () => {
     const store = new SupabaseSignalStore(postgrestStub(fixture(), { maxRows: cap }));

@@ -29,7 +29,7 @@
  */
 import { trackWrite } from '../lifecycle';
 import { impliedDirectionOf } from '../flow-engine/outcome/types';
-import { GRADED_HORIZONS, HORIZON_NOMINAL_MS } from './types';
+import { GRADED_HORIZONS, HORIZON_NOMINAL_MS, M15_WINDOW, m15TimingIssue } from './types';
 import type { ImpliedDirection } from '../flow-engine/outcome/types';
 import { isForwardObservation } from './identity';
 import type {
@@ -869,6 +869,26 @@ export class SignalGrader {
           `The ${horizon} mark for ${p.underlying} is not stamped after the entry ` +
           `mark, so no forward interval was measured between them.`,
       };
+    }
+
+    // A late poll can still return a timely quote. Judge the marks themselves,
+    // after the stale/future guards so a recoverable miss still gets its retry.
+    if (horizon === 'M15') {
+      const issue = m15TimingIssue(p.entryMark.asOf, exit.asOf);
+      if (issue === 'unverifiable') {
+        return { label: 'UNGRADED', ungradedReason: 'M15 requires valid forward mark timestamps.' };
+      }
+      if (issue === 'outside') {
+        const span = exit.asOf - p.entryMark.asOf;
+        const { version, minMs, maxMs } = M15_WINDOW;
+        return {
+          label: 'UNGRADED',
+          ungradedReason: `M15 measured ${span}ms outside the ${minMs / 60_000}–${maxMs / 60_000} minute window (${version}).`,
+          exitMark: exit.price,
+          exitMarkSource: exit.source,
+          exitMarkAt: exit.asOf,
+        };
+      }
     }
 
     // Both marks are recorded with their source and their stamp. All four can

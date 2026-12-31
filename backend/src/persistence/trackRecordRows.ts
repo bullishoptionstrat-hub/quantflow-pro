@@ -20,6 +20,8 @@
  * Gathering stays in each store. Only the arithmetic and the prose live here.
  */
 import {
+  M15_WINDOW,
+  m15TimingIssue,
   MIN_PUBLISHABLE_SAMPLE,
   nominalHorizonMs,
   type MeasuredInterval,
@@ -40,6 +42,7 @@ export interface OutcomeTally {
   intervals: number[];
   /** Graded rows that carried neither, and so cannot say what they measured. */
   nUndated: number;
+  timingExcluded: { outside: number; unverifiable: number };
 }
 
 export function emptyTally(kind: string, horizon: string): OutcomeTally {
@@ -47,6 +50,7 @@ export function emptyTally(kind: string, horizon: string): OutcomeTally {
     kind, horizon,
     nTotal: 0, nGraded: 0, nUngraded: 0, hits: 0,
     directionalReturns: [], intervals: [], nUndated: 0,
+    timingExcluded: { outside: 0, unverifiable: 0 },
   };
 }
 
@@ -60,6 +64,18 @@ export interface TallyableOutcome {
 
 export function tallyOutcome(t: OutcomeTally, o: TallyableOutcome): void {
   t.nTotal++;
+  // Apply the same rule to historical grades before the sample floor, hits
+  // and medians. A live timing refusal retains both marks. Other ungraded
+  // outcomes (e.g. no direction) need no timestamps and keep their reason.
+  if (t.horizon === 'M15' && (o.label !== 'UNGRADED'
+    || (o.entryMarkAt !== undefined && o.exitMarkAt !== undefined))) {
+    const issue = m15TimingIssue(o.entryMarkAt, o.exitMarkAt);
+    if (issue) {
+      t.timingExcluded[issue]++;
+      t.nUngraded++;
+      return;
+    }
+  }
   if (o.label === 'UNGRADED') { t.nUngraded++; return; }
 
   t.nGraded++;
@@ -131,6 +147,7 @@ export function tallyToRows(tallies: Iterable<OutcomeTally>): TrackRecordRow[] {
         nGraded: t.nGraded,
         nUngraded: t.nUngraded,
       };
+      if (t.horizon === 'M15') row.m15Window = { ...M15_WINDOW, ...t.timingExcluded };
       const mi = intervalOf(t);
       if (mi) row.measuredInterval = mi;
 
@@ -191,15 +208,19 @@ export function reportNotes(
     );
   }
 
-  // The disclosure this module was extended for. A hit rate filed under `M15`
-  // whose rows were measured over a median of 32 minutes is not a 15-minute hit
-  // rate, and on a mark source slower than the horizon that is the ordinary
-  // case rather than an anomaly — see the Twelve Data rotation in
-  // `connectors/twelveData.ts`. The horizon names when the checkpoint fell due;
-  // the mark stamps name what was measured. Reported rather than corrected,
-  // because correcting it would mean picking a tolerance and discarding rows,
-  // and the reader is better served by the number and its interval than by a
-  // smaller number with a rule they cannot see.
+  const windows = rows.flatMap((r) => r.m15Window ? [r.m15Window] : []);
+  if (windows.length) {
+    const outside = windows.reduce((n, w) => n + w.outside, 0);
+    const unverifiable = windows.reduce((n, w) => n + w.unverifiable, 0);
+    const { minMs, maxMs, version } = M15_WINDOW;
+    notes.push(
+      `M15 requires ${mins(minMs)}–${mins(maxMs)} minutes between marks, inclusive (${version}). ` +
+      `${outside} outside the window and ${unverifiable} with missing or invalid timestamps ` +
+      'count as ungraded and are excluded from sample thresholds, rates and medians.',
+    );
+  }
+
+  // Report drift within the eligible sample, including for other horizons.
   const over = rows.filter((r) => {
     const mi = r.measuredInterval;
     return mi?.medianMs !== undefined && mi.nominalMs !== undefined

@@ -65,6 +65,21 @@ test('control: a mark stamped at the checkpoint grades on the first tick', async
   });
 });
 
+test('a 58-minute move inside the polling grace period never grades as M15', async () => {
+  const r = await timing(-14, 44, 44);
+  assert.equal(r.firstTick, 'UNGRADED');
+  assert.equal(r.afterFreshTick, 'UNGRADED');
+  assert.equal(r.measuredMinutes, 58);
+  assert.match(r.reason!, /3480000ms outside .*m15-window\/1/);
+});
+
+test('M15 admits both bounds and judges quote time independently of poll time', async () => {
+  assert.equal((await timing(1, 15, 15)).firstTick, 'POSITIVE');
+  assert.equal((await timing(0, 17, 17)).firstTick, 'POSITIVE');
+  assert.equal((await timing(0, 17 + 1 / MIN, 18)).firstTick, 'UNGRADED');
+  assert.equal((await timing(0, 15, 44)).firstTick, 'POSITIVE');
+});
+
 test('a future-stamped exit is never graded; the next fresh mark is', async () => {
   const r = await timing(0, 90, 15.1);
   assert.equal(r.firstTick, 'PENDING', 'a price stamped 75 minutes after evaluation was not available at it');
