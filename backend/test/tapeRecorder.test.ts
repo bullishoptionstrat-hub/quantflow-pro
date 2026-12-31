@@ -131,7 +131,8 @@ test('no durable store, a malformed cap, or an unreadable usage: nothing is writ
   assert.equal(recorder(new MemoryTapeStore(), { max: null }).status().state, 'DISABLED_CONFIG');
 
   const broken: TapeStore = { kind: 'supabase', insertBatch: async () => { throw new Error('no'); },
-    usage: async () => { throw new Error('relation "tradier_tape_usage" does not exist'); }, batchesFor: async () => [] };
+    usage: async () => { throw new Error('relation "tradier_tape_usage" does not exist'); }, batchesFor: async () => [],
+    days: async () => [], batchMetaFor: async () => [] };
   const rec = recorder(broken); await rec.init();
   rec.observe(accepted(print(1)));
   assert.equal(rec.status().state, 'REFUSED_USAGE_UNKNOWN');
@@ -159,7 +160,7 @@ test('a failed write is retried whole on the next tick and never merged into a n
   resetLifecycleForTests();
   const ok = new MemoryTapeStore();
   let fail = true;
-  const flaky: TapeStore = { kind: 'supabase', usage: () => ok.usage(), batchesFor: (d) => ok.batchesFor(d),
+  const flaky: TapeStore = { kind: 'supabase', usage: () => ok.usage(), batchesFor: (d) => ok.batchesFor(d), days: () => ok.days(), batchMetaFor: (d) => ok.batchMetaFor(d),
     insertBatch: async (b: TapeBatch) => { if (fail) throw new Error('timeout'); await ok.insertBatch(b); } };
   const rec = recorder(flaky); await rec.init();
   rec.observe(accepted(print(1))); rec.observe(accepted(print(2)));
@@ -176,7 +177,7 @@ test('a failed write is retried whole on the next tick and never merged into a n
 test('every write is registered with the shutdown drain', async () => {
   resetLifecycleForTests();
   let release!: () => void;
-  const slow: TapeStore = { kind: 'supabase', usage: async () => ({ batches: 0, prints: 0, payloadBytes: 0 }), batchesFor: async () => [],
+  const slow: TapeStore = { kind: 'supabase', usage: async () => ({ batches: 0, prints: 0, payloadBytes: 0 }), batchesFor: async () => [], days: async () => [], batchMetaFor: async () => [],
     insertBatch: () => new Promise<void>((r) => { release = r; }) };
   const rec = recorder(slow); await rec.init();
   rec.observe(accepted(print(1)));
@@ -229,7 +230,7 @@ test('an exported day de-duplicates, orders by trade time, and imports through E
   assert.equal(rep.tradeQuotes!.strictlyBefore, 0, 'the pairing is UNKNOWN, never claimed strictly-before');
 
   const bad = { ...store.rows[0]!, sha256: '0'.repeat(64) };
-  const failing = await exportTapeDay({ ...store, kind: 'memory', insertBatch: async () => {}, usage: () => store.usage(), batchesFor: async () => [bad] }, '2026-12-28');
+  const failing = await exportTapeDay({ ...store, kind: 'memory', insertBatch: async () => {}, usage: () => store.usage(), batchesFor: async () => [bad], days: async () => [], batchMetaFor: async () => [] }, '2026-12-28');
   assert.equal(failing.status, 'FAILED');
 });
 

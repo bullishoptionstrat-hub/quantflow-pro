@@ -94,6 +94,7 @@ export const config = {
     '/settings/:path*',
     '/setups/:path*',
     '/structure/:path*',
+    '/tape/:path*',
     '/ticket/:path*',
     '/watchlist/:path*',
     '/login/:path*',

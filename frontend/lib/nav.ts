@@ -35,6 +35,7 @@ export const NAV: readonly NavItem[] = [
   { href: '/flow',         icon: '⚡', label: 'Options Flow',     badge: null,  group: 'flow',      short: 'Flow', key: 'f' },
   { href: '/dark-pool',    icon: '🌑', label: 'Dark Pool',        badge: null,  group: 'flow', key: 'o' },
   { href: '/power-alerts', icon: '🔥', label: 'Power Alerts',     badge: null,  group: 'flow',      short: 'Alerts', key: 'a' },
+  { href: '/tape',         icon: '▤',  label: 'Raw Tape',         badge: 'NEW', group: 'flow', key: 'v' },
   { href: '/heat-map',     icon: '🗺', label: 'Heat Map',         badge: null,  group: 'flow', key: 'h' },
   { href: '/gex',          icon: 'Γ',  label: 'GEX Levels',       badge: null,  group: 'analytics', short: 'GEX', key: 'x' },
   { href: '/structure',    icon: '⌗',  label: 'Structure Map',    badge: 'NEW', group: 'analytics', key: 'm' },
