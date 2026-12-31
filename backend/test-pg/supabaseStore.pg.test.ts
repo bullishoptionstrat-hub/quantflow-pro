@@ -25,7 +25,7 @@ import { SupabaseSignalStore } from '../src/persistence/supabaseStore';
 import { InMemorySignalStore } from '../src/persistence/memoryStore';
 import { GRADED_HORIZONS, HORIZON_NOMINAL_MS } from '../src/persistence/types';
 import type {
-  CollectionGap, OutcomeRecord, SignalRecord, SignalStore,
+  CollectionGap, OutcomeRecord, ReportCompleteness, SignalRecord, SignalStore,
 } from '../src/persistence/types';
 
 let stack: Stack;
@@ -128,8 +128,25 @@ async function apply(stores: SignalStore[], f: (s: SignalStore) => Promise<unkno
 const defined = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
-/** `generatedAt` is a wall clock and legitimately differs; nothing else may. */
-const comparable = <T extends { generatedAt?: string }>(r: T) => ({ ...r, generatedAt: '' });
+// Each store reconciles a different scan. Check those fields independently
+// before comparing the complete eligible population, grades and disclosures.
+function comparable(
+  report: { generatedAt: string; completeness: ReportCompleteness },
+  store: 'pg' | 'memory', expectedScan: number,
+) {
+  const { generatedAt, completeness, ...rest } = report;
+  const { cutoff, scanned, counted, ...common } = completeness;
+  if (store === 'pg') {
+    assert.ok(cutoff && Number.isFinite(Date.parse(cutoff)));
+    assert.ok(Date.parse(cutoff) <= Date.parse(generatedAt));
+  } else {
+    assert.equal(cutoff, null);
+  }
+  assert.equal(scanned, expectedScan);
+  assert.equal(counted, expectedScan);
+  assert.equal(common.status, 'COMPLETE');
+  return { ...rest, completeness: common };
+}
 
 // ─── The setup itself ──────────────────────────────────────────────────────
 
@@ -336,7 +353,9 @@ test('trackRecord agrees with the memory store over a sample large enough to pub
     await st.writeSignal(rec(102, { rightsClass: 'UNVERIFIED' }));
   });
   const report = await pg.trackRecord();
-  assert.deepEqual(comparable(report), comparable(await mem.trackRecord()));
+  // The SQL scan excludes the three ineligible signals before paging.
+  assert.deepEqual(comparable(report, 'pg', sigs.length),
+    comparable(await mem.trackRecord(), 'memory', sigs.length + 3));
   assert.equal(report.rows.length, 2);
   for (const row of report.rows) {
     assert.equal(row.nGraded, 31);
@@ -398,7 +417,11 @@ test('backtest agrees with the memory store, with the numeric bounds evaluated b
     {}, { minPremium: 300_000.5 }, { minScore: 70 }, { underlyings: ['QQQ'] },
     { from: sigs[3]!.decisionAt, to: sigs[8]!.decisionAt }, { isoOnly: true },
   ]) {
-    assert.deepEqual(comparable(await pg.backtest(filter)), comparable(await mem.backtest(filter)),
+    const memory = await mem.backtest(filter);
+    // SQL applies numeric bounds first. Symbol matching happens after paging.
+    const pgScan = 'underlyings' in filter ? sigs.length : memory.matched;
+    assert.deepEqual(comparable(await pg.backtest(filter), 'pg', pgScan),
+      comparable(memory, 'memory', memory.matched),
       `filter ${JSON.stringify(filter)}`);
   }
 });
