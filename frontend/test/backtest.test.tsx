@@ -105,6 +105,21 @@ describe('scanner backtest', () => {
     await waitFor(() => expect(screen.getByText(/statement about the filter/i)).toBeDefined())
   })
 
+  test('a rate withheld for an incomplete scan is not labelled a small sample', async () => {
+    // The backend withholds every rate when its paged scan read fewer signals
+    // than an exact count reported. "n<30" would send the reader after the
+    // wrong problem: the bucket may be large; it is the read that was short.
+    const base = fixture('backtest')
+    const { hitRate: _dropped, medianDirectionalReturn: _alsoDropped, ...row } = base.rows[0]
+    mockApi({ ...base, rows: [{ ...row, suppressionReason: 'INCOMPLETE_POPULATION' }] })
+    const { Backtest } = await import('@/components/backtest/Backtest')
+
+    render(<Backtest />)
+    fireEvent.click(screen.getByText('RUN BACKTEST'))
+    await waitFor(() => expect(screen.getByText('WITHHELD (incomplete scan)')).toBeDefined())
+    expect(screen.queryByText(/SUPPRESSED \(n</)).toBeNull()
+  })
+
   test('a 400 surfaces the backend detail, not a bare status', async () => {
     mockApi({ error: 'Invalid scanner filter.', detail: 'An empty set matches nothing.' }, false, 400)
     const { Backtest } = await import('@/components/backtest/Backtest')

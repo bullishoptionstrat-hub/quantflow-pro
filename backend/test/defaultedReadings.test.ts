@@ -234,8 +234,8 @@ const LEDGER: Record<string, string> = {
   'persistence/supabaseStore.ts: counts.get(o.signal_key) ?? 0':
     'The same `+ 1` idiom, building a per-signal outcome tally from rows this ' +
     'query just returned. First sighting of a key means none counted yet.',
-  'persistence/supabaseStore.ts: counts.get(r.signalKey) ?? 0':
-    'Reads that tally back to find signals with fewer than four graded ' +
+  'persistence/supabaseStore.ts: counts.get(r.signal_key) ?? 0':
+    'Reads that tally back to find signals with fewer than three graded ' +
     'horizons. A signal absent from the map has no outcome rows at all, so ' +
     'zero is its real count and the row belongs in the ungraded list.',
 

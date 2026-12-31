@@ -31,10 +31,12 @@
  * arithmetic over that population is borrowed, on purpose.
  */
 import {
-  emptyTally, tallyOutcome, tallyToRows, reportNotes, type OutcomeTally,
+  emptyTally, tallyOutcome, tallyToRows, reportNotes, completenessOf, withholdIfIncomplete,
+  type OutcomeTally, type PopulationScan,
 } from './trackRecordRows';
 import {
   MIN_PUBLISHABLE_SAMPLE,
+  type ReportCompleteness,
   type OutcomeRecord,
   type SignalRecord,
   type TrackRecordRow,
@@ -107,6 +109,8 @@ export interface BacktestReport {
   };
   minSample: number;
   notes: string[];
+  /** Whether the candidate scan read every row the database counted. */
+  completeness: ReportCompleteness;
 }
 
 const lc = (s: string) => s.toLowerCase();
@@ -170,6 +174,12 @@ export function assembleBacktest(
   filter: AppliedFilter,
   matched: MatchedSignal[],
   storeNotes: readonly string[] = [],
+  /**
+   * What the store's candidate scan read against an exact count. Defaults to
+   * "everything matched was read", which is true of the in-memory store and
+   * of nothing that pages over a network.
+   */
+  scan: PopulationScan = { cutoff: null, scanned: matched.length, counted: matched.length },
 ): BacktestReport {
   const excluded = { synthetic: 0, eventTimeOnlyBasis: 0, rightsRefused: 0 };
   const tallies = new Map<string, OutcomeTally>();
@@ -201,6 +211,10 @@ export function assembleBacktest(
     );
   }
 
+  const excludedTotal = excluded.synthetic + excluded.eventTimeOnlyBasis + excluded.rightsRefused;
+  const completeness = completenessOf(scan, excludedTotal, matched.length - excludedTotal, tallies.values());
+  withholdIfIncomplete(rows, notes, completeness);
+
   return {
     generatedAt: new Date().toISOString(),
     filter,
@@ -209,5 +223,6 @@ export function assembleBacktest(
     excluded,
     minSample: MIN_PUBLISHABLE_SAMPLE,
     notes,
+    completeness,
   };
 }
