@@ -66,6 +66,7 @@ function stubDb(replies: CountReply[]): SupabaseClient {
     select: () => builder,
     eq: () => builder,
     neq: () => builder,
+    lte: () => builder,
     then: (resolve: (r: CountReply) => unknown) => {
       const reply = replies[Math.min(i, replies.length - 1)];
       i += 1;

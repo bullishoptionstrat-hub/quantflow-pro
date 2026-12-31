@@ -9,7 +9,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { HISTORY_COLLISION_NOTE, reconcileWrite } from './identity';
 import {
-  emptyTally, tallyOutcome, tallyToRows, reportNotes, type OutcomeTally,
+  emptyTally, tallyOutcome, tallyToRows, reportNotes, completenessOf, withholdIfIncomplete,
+  type OutcomeTally,
 } from './trackRecordRows';
 import {
   assembleBacktest, matchesScanner,
@@ -94,6 +95,12 @@ const num = (v: unknown): number | undefined => {
  */
 const IN_LIST_BUDGET_BYTES = 6_000;
 
+/**
+ * Rows asked for per page. Asked for, not received: PostgREST's `max-rows`
+ * can return fewer, and every scan here keeps going until a page is EMPTY.
+ */
+const SCAN_PAGE_ROWS = 1_000;
+
 export function inListChunks(keys: readonly string[], budget = IN_LIST_BUDGET_BYTES): string[][] {
   const chunks: string[][] = [];
   let cur: string[] = [];
@@ -171,52 +178,41 @@ export class SupabaseSignalStore implements SignalStore {
   }
 
   async listUngraded(limit: number, sinceMs?: number): Promise<SignalRecord[]> {
-    // Signals with fewer than the full set of live outcomes. Done as two reads
-    // rather than a join because PostgREST cannot express the anti-join
-    // cleanly and the working set here is small.
+    // Signals with fewer than the full set of live outcomes, within the window.
     //
-    // `sinceMs` is what keeps "the working set here is small" true. The scan
-    // takes the oldest rows and filters afterwards, and a graded signal never
-    // leaves the table — so without a window the prefix becomes permanently
-    // fully-graded and every pending signal sits beyond `limit * 4`. That
-    // returns EMPTY on a healthy deployment with pending checkpoints, which is
-    // the silent loss recovery exists to end, one layer down.
+    // `sinceMs` keeps the scan proportional to recent history: a graded
+    // signal never leaves the table, so without it every boot would read the
+    // whole record to find the last hour's pending checkpoints.
     //
-    // Ascending within the window on purpose: the signals nearest their
-    // lateness bound are the ones a restart can still grade, so they are the
-    // ones worth spending the limit on.
-    let q = this.db
-      .from(T_SIGNALS)
-      .select('*')
-      .eq('synthetic', false);
-    if (sinceMs !== undefined) q = q.gte('decision_at', iso(sinceMs));
-    const { data, error } = await q
-      .order('decision_at', { ascending: true })
-      .limit(limit * 4);
-    if (error) throw new Error(`signal_history scan failed: ${error.message}`);
-    const rows = (data ?? []).map(fromRow);
-    if (rows.length === 0) return [];
-
-    // Chunked: `limit * 4` keys in one `in.(…)` is a URL the server refuses at
-    // the limit `recover()` actually passes — see `inListChunks`.
-    const counts = new Map<string, number>();
-    for (const chunk of inListChunks(rows.map((r) => r.signalKey))) {
-      const { data: outs, error: oErr } = await this.db
-        .from(T_OUTCOMES)
-        .select('signal_key')
-        .is('superseded_at', null)
-        .in('signal_key', chunk);
-      if (oErr) throw new Error(`signal_outcomes scan failed: ${oErr.message}`);
-      for (const o of outs ?? []) {
+    // The window is read IN FULL, page by page. It used to be one request for
+    // the oldest `limit * 4` rows, filtered afterwards — and PostgREST caps a
+    // request at `max-rows` (1,000 on Supabase) without saying so. A day with
+    // more than a page of fully graded signals ahead of the pending ones
+    // returned none of them, which is the silent loss recovery exists to end
+    // (external audit, 2026-12-31). Only the ungraded rows of each page are
+    // kept, so memory is proportional to what is pending, not to the window.
+    const shape = (q: any) => {
+      let r = q.eq('synthetic', false);
+      if (sinceMs !== undefined) r = r.gte('decision_at', iso(sinceMs));
+      return r;
+    };
+    const open: SignalRecord[] = [];
+    await this.scanSignals<{ signal_key: string } & Record<string, any>>('*', shape, async (page) => {
+      const counts = new Map<string, number>();
+      for (const o of await this.readOutcomes(page.map((r) => r.signal_key), 'signal_key')) {
         counts.set(o.signal_key, (counts.get(o.signal_key) ?? 0) + 1);
       }
-    }
-    // `< GRADED_HORIZONS.length`, not `< 4`: `EXPIRY` is in the union and is
-    // never graded, so counting against the union's size meant this filter
-    // could never exclude anything.
-    return rows
-      .filter((r) => (counts.get(r.signalKey) ?? 0) < GRADED_HORIZONS.length)
-      .slice(0, limit);
+      // `< GRADED_HORIZONS.length`, not `< 4`: `EXPIRY` is in the union and is
+      // never graded, so counting against the union's size meant this filter
+      // could never exclude anything.
+      for (const r of page) {
+        if ((counts.get(r.signal_key) ?? 0) < GRADED_HORIZONS.length) open.push(fromRow(r));
+      }
+    });
+    // Ascending by decision time: the signals nearest their lateness bound
+    // are the ones a restart can still grade, so they get the limit first.
+    open.sort((a, b) => a.decisionAt - b.decisionAt || (a.signalKey < b.signalKey ? -1 : 1));
+    return open.slice(0, limit);
   }
 
   async countSignals() {
@@ -375,10 +371,14 @@ export class SupabaseSignalStore implements SignalStore {
   }
 
   async trackRecord(): Promise<TrackRecordReport> {
+    // One cutoff for every read below: the counts, the scan and the
+    // reconciliation all describe the rows recorded by this instant.
+    const cutoff = new Date().toISOString();
+    const bounded = (q: any) => q.lte('recorded_at', cutoff);
     const excluded = {
-      synthetic: await this.count(T_SIGNALS, (q) => q.eq('synthetic', true)),
+      synthetic: await this.count(T_SIGNALS, (q) => bounded(q).eq('synthetic', true)),
       eventTimeOnlyBasis: await this.count(T_SIGNALS, (q) =>
-        q.eq('synthetic', false).eq('decision_basis', 'EVENT_TIME_ONLY')),
+        bounded(q).eq('synthetic', false).eq('decision_basis', 'EVENT_TIME_ONLY')),
       // `OBSERVED` too: the exclusions are applied in order — synthetic, then
       // event-time-only, then rights — so each signal is counted under the
       // first reason that removes it, as the memory store counts. Without it a
@@ -386,60 +386,59 @@ export class SupabaseSignalStore implements SignalStore {
       // notes explaining what the report left out added up to more signals
       // than it had dropped. Found against a real database (`npm run test:pg`).
       rightsRefused: await this.count(T_SIGNALS, (q) =>
-        q.eq('synthetic', false).eq('decision_basis', 'OBSERVED').neq('rights_class', 'PERMITTED')),
+        bounded(q).eq('synthetic', false).eq('decision_basis', 'OBSERVED').neq('rights_class', 'PERMITTED')),
     };
 
     // The research population: real, permitted, observed. Matches the partial
     // index in the migration.
-    const { data: sigs, error } = await this.db
-      .from(T_SIGNALS).select('signal_key, kind')
+    const population = (q: any) => bounded(q)
       .eq('synthetic', false)
       .eq('rights_class', 'PERMITTED')
       .eq('decision_basis', 'OBSERVED');
-    if (error) throw new Error(`track record scan failed: ${error.message}`);
-
-    const kindByKey = new Map<string, string>(
-      (sigs ?? []).map((s) => [s.signal_key, s.kind]),
-    );
+    const counted = await this.count(T_SIGNALS, population);
+    const kindByKey = new Map<string, string>();
+    await this.scanSignals<{ signal_key: string; kind: string }>('signal_key, kind', population, (page) => {
+      for (const s of page) kindByKey.set(s.signal_key, s.kind);
+    });
 
     const tallies = new Map<string, OutcomeTally>();
-
-    if (kindByKey.size > 0) {
-      // Chunked by encoded bytes, not by count: a count of 500 was itself past
-      // the limit. See `inListChunks`.
-      for (const chunk of inListChunks([...kindByKey.keys()])) {
-        const { data: outs, error: oErr } = await this.db
-          .from(T_OUTCOMES)
-          .select('signal_key, horizon, label, directional_return_at_horizon, entry_mark_at, exit_mark_at')
-          .is('superseded_at', null).in('signal_key', chunk);
-        if (oErr) throw new Error(`track record outcomes failed: ${oErr.message}`);
-        for (const o of outs ?? []) {
-          const kind = kindByKey.get(o.signal_key);
-          if (!kind) continue;
-          const key = `${kind}|${o.horizon}`;
-          const t = tallies.get(key) ?? emptyTally(kind, o.horizon);
-          // The stamps arrive as `timestamptz`; `ms` is the same conversion
-          // the read path uses, and a column the database left NULL stays
-          // undefined rather than becoming a zero the tally would believe.
-          tallyOutcome(t, {
-            label: o.label,
-            directionalReturnAtHorizon: num(o.directional_return_at_horizon),
-            entryMarkAt: o.entry_mark_at ? ms(o.entry_mark_at) : undefined,
-            exitMarkAt: o.exit_mark_at ? ms(o.exit_mark_at) : undefined,
-          });
-          tallies.set(key, t);
-        }
-      }
+    const outs = await this.readOutcomes(
+      [...kindByKey.keys()],
+      'signal_key, horizon, label, directional_return_at_horizon, entry_mark_at, exit_mark_at',
+    );
+    for (const o of outs) {
+      const kind = kindByKey.get(o.signal_key);
+      if (!kind) continue;
+      const key = `${kind}|${o.horizon}`;
+      const t = tallies.get(key) ?? emptyTally(kind, o.horizon);
+      // The stamps arrive as `timestamptz`; `ms` is the same conversion
+      // the read path uses, and a column the database left NULL stays
+      // undefined rather than becoming a zero the tally would believe.
+      tallyOutcome(t, {
+        label: o.label,
+        directionalReturnAtHorizon: num(o.directional_return_at_horizon),
+        entryMarkAt: o.entry_mark_at ? ms(o.entry_mark_at) : undefined,
+        exitMarkAt: o.exit_mark_at ? ms(o.exit_mark_at) : undefined,
+      });
+      tallies.set(key, t);
     }
 
     // Rows and prose are shared with the memory store — see the header of
     // `trackRecordRows.ts` for why keeping two copies stopped being viable.
     const rows = tallyToRows(tallies.values());
+    const notes = reportNotes(rows, excluded);
+    const completeness = completenessOf(
+      { cutoff, scanned: kindByKey.size, counted },
+      excluded.synthetic + excluded.eventTimeOnlyBasis + excluded.rightsRefused,
+      kindByKey.size,
+      tallies.values(),
+    );
+    withholdIfIncomplete(rows, notes, completeness);
 
     return {
       generatedAt: new Date().toISOString(),
       rows, excluded, minSample: MIN_PUBLISHABLE_SAMPLE,
-      notes: reportNotes(rows, excluded),
+      notes, completeness,
     };
   }
 
@@ -460,25 +459,31 @@ export class SupabaseSignalStore implements SignalStore {
    * `trackRecord` reads them, through the shared tally.
    */
   async backtest(filter: ScannerFilter): Promise<BacktestReport> {
-    let q = this.db
-      .from(T_SIGNALS)
-      .select('signal_key, kind, underlying, side, total_premium, total_size, score, iso, decision_at, synthetic, decision_basis, rights_class');
+    const cutoff = new Date().toISOString();
     // Only the exact-as-SQL constraints go to the database. `iso` is pushed
     // only when the filter demands ISO — `isoOnly: false`/absent is not a
     // constraint, and `.eq('iso', false)` would wrongly exclude ISO prints.
-    if (filter.minPremium !== undefined) q = q.gte('total_premium', filter.minPremium);
-    if (filter.minSize !== undefined) q = q.gte('total_size', filter.minSize);
-    if (filter.minScore !== undefined) q = q.gte('score', filter.minScore);
-    if (filter.isoOnly === true) q = q.eq('iso', true);
-    if (filter.from !== undefined) q = q.gte('decision_at', iso(filter.from));
-    if (filter.to !== undefined) q = q.lte('decision_at', iso(filter.to));
-
-    const { data: sigs, error } = await q;
-    if (error) throw new Error(`backtest signal scan failed: ${error.message}`);
+    const constrained = (q0: any) => {
+      let q = q0.lte('recorded_at', cutoff);
+      if (filter.minPremium !== undefined) q = q.gte('total_premium', filter.minPremium);
+      if (filter.minSize !== undefined) q = q.gte('total_size', filter.minSize);
+      if (filter.minScore !== undefined) q = q.gte('score', filter.minScore);
+      if (filter.isoOnly === true) q = q.eq('iso', true);
+      if (filter.from !== undefined) q = q.gte('decision_at', iso(filter.from));
+      if (filter.to !== undefined) q = q.lte('decision_at', iso(filter.to));
+      return q;
+    };
+    const counted = await this.count(T_SIGNALS, constrained);
+    const sigs: ({ signal_key: string } & Record<string, any>)[] = [];
+    await this.scanSignals<{ signal_key: string } & Record<string, any>>(
+      'signal_key, kind, underlying, side, total_premium, total_size, score, iso, decision_at, synthetic, decision_basis, rights_class',
+      constrained,
+      (page) => { sigs.push(...page); },
+    );
 
     // The string constraints and case-insensitivity, applied by the shared
     // predicate against the same shape the memory store matches on.
-    const candidates = (sigs ?? []).filter((s) =>
+    const candidates = sigs.filter((s) =>
       matchesScanner(
         {
           kind: s.kind,
@@ -509,31 +514,89 @@ export class SupabaseSignalStore implements SignalStore {
       ]),
     );
 
-    if (signalByKey.size > 0) {
-      // Chunked for the same URL-length reason as `trackRecord`.
-      for (const chunk of inListChunks([...signalByKey.keys()])) {
-        const { data: outs, error: oErr } = await this.db
-          .from(T_OUTCOMES)
-          .select('signal_key, horizon, label, directional_return_at_horizon, entry_mark_at, exit_mark_at')
-          .is('superseded_at', null).in('signal_key', chunk);
-        if (oErr) throw new Error(`backtest outcomes failed: ${oErr.message}`);
-        for (const o of outs ?? []) {
-          const m = signalByKey.get(o.signal_key);
-          if (!m) continue;
-          m.outcomes.push({
-            horizon: o.horizon,
-            label: o.label,
-            directionalReturnAtHorizon: num(o.directional_return_at_horizon),
-            entryMarkAt: o.entry_mark_at ? ms(o.entry_mark_at) : undefined,
-            exitMarkAt: o.exit_mark_at ? ms(o.exit_mark_at) : undefined,
-          });
-        }
-      }
+    const outs = await this.readOutcomes(
+      [...signalByKey.keys()],
+      'signal_key, horizon, label, directional_return_at_horizon, entry_mark_at, exit_mark_at',
+    );
+    for (const o of outs) {
+      const m = signalByKey.get(o.signal_key);
+      if (!m) continue;
+      m.outcomes.push({
+        horizon: o.horizon,
+        label: o.label,
+        directionalReturnAtHorizon: num(o.directional_return_at_horizon),
+        entryMarkAt: o.entry_mark_at ? ms(o.entry_mark_at) : undefined,
+        exitMarkAt: o.exit_mark_at ? ms(o.exit_mark_at) : undefined,
+      });
     }
 
     // No store-specific note here: the Supabase table has no cap, so the
     // eviction warning the memory store adds would be false.
-    return assembleBacktest(filter, [...signalByKey.values()]);
+    return assembleBacktest(filter, [...signalByKey.values()], [], {
+      cutoff, scanned: sigs.length, counted,
+    });
+  }
+
+  /**
+   * Every `signal_history` row `shape` selects, in pages, handed to `onPage`.
+   *
+   * Keyset on `signal_key` — the primary key, unique and indexed — rather than
+   * offset: a page boundary cannot move under a concurrent insert, and no
+   * timestamp has to be quoted into an `or=` filter. The loop ends on an EMPTY
+   * page, never on a short one: PostgREST's `max-rows` returns fewer rows than
+   * asked without saying so, so "short" and "last" are indistinguishable from
+   * here, and stopping on short is the defect this replaced.
+   */
+  private async scanSignals<T extends { signal_key: string }>(
+    cols: string,
+    shape: (q: any) => any,
+    onPage: (rows: T[]) => void | Promise<void>,
+  ): Promise<void> {
+    let after: string | null = null;
+    for (;;) {
+      let q = shape(this.db.from(T_SIGNALS).select(cols));
+      if (after !== null) q = q.gt('signal_key', after);
+      const { data, error } = await q.order('signal_key', { ascending: true }).limit(SCAN_PAGE_ROWS);
+      if (error) throw new Error(`signal_history scan failed: ${error.message}`);
+      const rows = (data ?? []) as T[];
+      if (rows.length === 0) return;
+      const last = rows[rows.length - 1]!.signal_key;
+      if (after !== null && !(last > after)) {
+        throw new Error(`signal_history scan did not advance past ${after}; refusing to loop`);
+      }
+      await onPage(rows);
+      after = last;
+    }
+  }
+
+  /**
+   * Every live outcome row for `keys`, paged by `id` within each key chunk.
+   *
+   * A chunk of ~90 keys holds up to three live outcomes each, so one request
+   * stayed under 1,000 rows by arithmetic, not by design — any smaller
+   * `max-rows` truncated it silently, the same way the signal scan was.
+   */
+  private async readOutcomes(keys: readonly string[], cols: string): Promise<Record<string, any>[]> {
+    const out: Record<string, any>[] = [];
+    for (const chunk of inListChunks(keys)) {
+      let after: number | null = null;
+      for (;;) {
+        let q = this.db.from(T_OUTCOMES).select(`id, ${cols}`)
+          .is('superseded_at', null).in('signal_key', chunk);
+        if (after !== null) q = q.gt('id', after);
+        const { data, error } = await q.order('id', { ascending: true }).limit(SCAN_PAGE_ROWS);
+        if (error) throw new Error(`signal_outcomes read failed: ${error.message}`);
+        const rows = (data ?? []) as Record<string, any>[];
+        if (rows.length === 0) break;
+        const last = Number(rows[rows.length - 1]!.id);
+        if (!Number.isFinite(last) || (after !== null && !(last > after))) {
+          throw new Error(`signal_outcomes read did not advance past id ${after}; refusing to loop`);
+        }
+        out.push(...rows);
+        after = last;
+      }
+    }
+    return out;
   }
 
   /**

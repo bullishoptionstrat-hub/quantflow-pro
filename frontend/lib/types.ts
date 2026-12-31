@@ -637,7 +637,9 @@ export interface BacktestRow {
    * Renamed from `medianExcursion` on 2026-09-23: nothing here observes a
    * path, so no field may be called an excursion. See F-9. */
   medianDirectionalReturn?: number
-  suppressionReason?: 'INSUFFICIENT_SAMPLE'
+  /** `INCOMPLETE_POPULATION`: the backend could not show it read every row
+   * the database counted, so it withheld the rate. Not a sample-size verdict. */
+  suppressionReason?: 'INSUFFICIENT_SAMPLE' | 'INCOMPLETE_POPULATION'
   measuredInterval?: MeasuredInterval
 }
 

@@ -23,6 +23,7 @@ import {
   MIN_PUBLISHABLE_SAMPLE,
   nominalHorizonMs,
   type MeasuredInterval,
+  type ReportCompleteness,
   type TrackRecordRow,
 } from './types';
 
@@ -262,4 +263,70 @@ export function reportNotes(
 
   notes.push(...storeNotes);
   return notes;
+}
+
+/** What a store's population scan read, for `completenessOf`. */
+export interface PopulationScan {
+  cutoff: string | null;
+  /** Signal rows the scan returned. */
+  scanned: number;
+  /** Signal rows an independent exact count reported under the same filter. */
+  counted: number;
+}
+
+/**
+ * The completeness block both stores publish.
+ *
+ * `scanned === counted` is the whole test. It is deliberately not "the scan
+ * returned fewer rows than it asked for": PostgREST's `max-rows` makes a short
+ * page indistinguishable from the last one, which is the defect this exists to
+ * catch, so the scan's own page sizes prove nothing about having reached the end.
+ */
+export function completenessOf(
+  scan: PopulationScan,
+  excluded: number,
+  eligible: number,
+  tallies: Iterable<OutcomeTally>,
+): ReportCompleteness {
+  let outcomes = 0;
+  let graded = 0;
+  for (const t of tallies) { outcomes += t.nTotal; graded += t.nGraded; }
+  const c: ReportCompleteness = {
+    status: scan.scanned === scan.counted ? 'COMPLETE' : 'INCOMPLETE',
+    cutoff: scan.cutoff,
+    scanned: scan.scanned,
+    counted: scan.counted,
+    excluded, eligible, outcomes, graded,
+  };
+  if (c.status === 'INCOMPLETE') {
+    c.reason = `the scan read ${scan.scanned} signal row(s) where an exact count under the same ` +
+      `filter${scan.cutoff ? ` and cutoff ${scan.cutoff}` : ''} reported ${scan.counted}`;
+  }
+  return c;
+}
+
+/**
+ * Remove every rate from a report whose population was not read in full.
+ *
+ * A rate over part of the record is not a sample of the record: which part
+ * went missing is decided by the server's row cap and the sort order, not by
+ * chance, and the audit's fixture shows it turning 50% into 100%. Counts stay —
+ * they are true of the rows that were read and the completeness block says
+ * which rows those were.
+ */
+export function withholdIfIncomplete(
+  rows: TrackRecordRow[],
+  notes: string[],
+  c: ReportCompleteness,
+): void {
+  if (c.status === 'COMPLETE') return;
+  for (const r of rows) {
+    delete r.hitRate;
+    delete r.medianDirectionalReturn;
+    r.suppressionReason = 'INCOMPLETE_POPULATION';
+  }
+  notes.unshift(
+    `Every rate is withheld: ${c.reason}. A rate over an unknown part of the record ` +
+    'is not a sample of it. The counts below describe only the rows that were read.',
+  );
 }
