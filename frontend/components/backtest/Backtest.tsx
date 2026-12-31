@@ -302,7 +302,12 @@ function Results({ result }: { result: BacktestResponse }) {
                     <td>
                       {/* Suppressed vs. a real rate: never a 0 standing in for
                           "not enough sample". The whole endpoint is this cell. */}
-                      {r.suppressionReason === 'INSUFFICIENT_SAMPLE' || r.hitRate == null ? (
+                      {r.suppressionReason === 'INCOMPLETE_POPULATION' ? (
+                        <span style={{ color: '#fde68a', fontSize: 11, fontWeight: 700 }}
+                          title="The backend could not show it read every signal it counted — no rate is published">
+                          WITHHELD (incomplete scan)
+                        </span>
+                      ) : r.suppressionReason === 'INSUFFICIENT_SAMPLE' || r.hitRate == null ? (
                         <span style={{ color: '#fde68a', fontSize: 11, fontWeight: 700 }}
                           title={`Below the ${result.minSample}-outcome floor — no rate is published`}>
                           SUPPRESSED (n&lt;{result.minSample})
