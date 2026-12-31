@@ -153,10 +153,14 @@ test('gaps are retrievable by window', async () => {
 async function seed(s: InMemorySignalStore, n: number, over: Partial<SignalRecord> = {}, label: OutcomeRecord['label'] = 'POSITIVE') {
   for (let i = 0; i < n; i++) {
     const key = `${over.signalKey ?? 'k'}-${i}`;
-    await s.writeSignal(rec({ ...over, signalKey: key, contentHash: key }));
+    const signal = rec({ ...over, signalKey: key, contentHash: key });
+    await s.writeSignal(signal);
+    const dueAt = signal.decisionAt + 15 * 60_000;
     await s.writeOutcome(outcome({
-      signalKey: key, label,
-      ...(label === 'UNGRADED' ? { ungradedReason: 'side was AMBIGUOUS so no direction was implied' } : {}),
+      signalKey: key, label, dueAt, evaluatedAt: dueAt + 100,
+      ...(label === 'UNGRADED'
+        ? { ungradedReason: 'side was AMBIGUOUS so no direction was implied' }
+        : { entryMarkAt: signal.decisionAt, exitMarkAt: dueAt }),
     }));
   }
 }
@@ -260,7 +264,10 @@ test('a multi-horizon report warns that its rows share signals', async () => {
     const key = `multi-${i}`;
     await s.writeSignal(rec({ signalKey: key, contentHash: key }));
     for (const horizon of ['M15', 'H1'] as const) {
-      await s.writeOutcome(outcome({ signalKey: key, horizon, label: 'POSITIVE' }));
+      await s.writeOutcome(outcome({
+        signalKey: key, horizon, label: 'POSITIVE', entryMarkAt: T0 + 530,
+        exitMarkAt: T0 + 530 + (horizon === 'M15' ? 15 : 60) * 60_000,
+      }));
     }
   }
 

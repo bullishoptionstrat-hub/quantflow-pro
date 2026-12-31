@@ -202,6 +202,26 @@ export const HORIZON_NOMINAL_MS: Record<Exclude<OutcomeHorizon, 'EXPIRY'>, numbe
 };
 
 /**
+ * Inclusive mark-to-mark tolerance, independent of how late a poll can run.
+ * Allow one minute of entry lag and two minutes for quote and grader polls.
+ * Version this policy so a reported sample says exactly which rule it used.
+ */
+export const M15_WINDOW = Object.freeze({
+  version: 'm15-window/1',
+  minMs: HORIZON_NOMINAL_MS.M15 - 60_000,
+  maxMs: HORIZON_NOMINAL_MS.M15 + 2 * 60_000,
+});
+
+export function m15TimingIssue(
+  entry?: number, exit?: number,
+): 'unverifiable' | 'outside' | undefined {
+  if (entry === undefined || exit === undefined || !Number.isFinite(entry)
+    || !Number.isFinite(exit) || entry <= 0 || exit <= entry) return 'unverifiable';
+  const span = exit - entry;
+  return span < M15_WINDOW.minMs || span > M15_WINDOW.maxMs ? 'outside' : undefined;
+}
+
+/**
  * The horizons the grader actually writes an outcome for.
  *
  * `OutcomeHorizon` has four members; `EXPIRY` is declared but deliberately
@@ -272,19 +292,16 @@ export interface TrackRecordRow {
    * evidence, not about withholding the evidence's shape.
    */
   measuredInterval?: MeasuredInterval;
+  /** M15 only. Both exclusion counts are subsets of nUngraded. */
+  m15Window?: typeof M15_WINDOW & { outside: number; unverifiable: number };
 }
 
 /**
  * The interval a bucket's outcomes were measured over, beside the horizon they
  * are filed under.
  *
- * The horizon is a *schedule*: when the checkpoint fell due. The mark stamps
- * are the *measurement*. On a mark source that refreshes more slowly than a
- * horizon is long — the free-tier rotation in `connectors/twelveData.ts` — a
- * row filed under `M15` can be measured over anything from fifteen minutes to
- * an hour, and a hit rate pooled across those is not a fifteen-minute hit
- * rate. Every platform in this category publishes the label and not the
- * interval; this publishes both.
+ * The horizon schedules the checkpoint. The mark stamps measure the interval.
+ * For M15 these statistics cover only observations inside the published window.
  */
 export interface MeasuredInterval {
   /** Graded outcomes carrying both mark stamps. */
@@ -345,7 +362,7 @@ export interface ReportCompleteness {
   eligible: number;
   /** Live outcome rows tallied. */
   outcomes: number;
-  /** Of those, the graded ones (not UNGRADED). */
+  /** Outcomes eligible for rates after any horizon-specific timing exclusions. */
   graded: number;
   /** Why the report is INCOMPLETE; absent when it is not. */
   reason?: string;

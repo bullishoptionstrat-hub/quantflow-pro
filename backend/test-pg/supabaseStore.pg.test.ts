@@ -25,7 +25,7 @@ import { SupabaseSignalStore } from '../src/persistence/supabaseStore';
 import { InMemorySignalStore } from '../src/persistence/memoryStore';
 import { GRADED_HORIZONS, HORIZON_NOMINAL_MS } from '../src/persistence/types';
 import type {
-  CollectionGap, OutcomeRecord, SignalRecord, SignalStore,
+  CollectionGap, OutcomeRecord, ReportCompleteness, SignalRecord, SignalStore,
 } from '../src/persistence/types';
 
 let stack: Stack;
@@ -128,8 +128,25 @@ async function apply(stores: SignalStore[], f: (s: SignalStore) => Promise<unkno
 const defined = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
-/** `generatedAt` is a wall clock and legitimately differs; nothing else may. */
-const comparable = <T extends { generatedAt?: string }>(r: T) => ({ ...r, generatedAt: '' });
+// Each store reconciles a different scan. Check those fields independently
+// before comparing the complete eligible population, grades and disclosures.
+function comparable(
+  report: { generatedAt: string; completeness: ReportCompleteness },
+  store: 'pg' | 'memory', expectedScan: number,
+) {
+  const { generatedAt, completeness, ...rest } = report;
+  const { cutoff, scanned, counted, ...common } = completeness;
+  if (store === 'pg') {
+    assert.ok(cutoff && Number.isFinite(Date.parse(cutoff)));
+    assert.ok(Date.parse(cutoff) <= Date.parse(generatedAt));
+  } else {
+    assert.equal(cutoff, null);
+  }
+  assert.equal(scanned, expectedScan);
+  assert.equal(counted, expectedScan);
+  assert.equal(common.status, 'COMPLETE');
+  return { ...rest, completeness: common };
+}
 
 // ─── The setup itself ──────────────────────────────────────────────────────
 
@@ -265,11 +282,11 @@ function seedOutcomes(sigs: SignalRecord[], horizon: 'M15' | 'H1' | 'D1'): void 
   const values = sigs.map((r, i) => {
     const due = r.decisionAt + HORIZON_NOMINAL_MS[horizon];
     return `('${r.signalKey}','${horizon}','${i % 2 ? 'NEGATIVE' : 'POSITIVE'}',${i % 2 ? -0.002 : 0.003},`
-      + `'${iso(due)}','${iso(due + 60_000)}')`;
+      + `'${iso(due)}','${iso(due + 60_000)}','${iso(r.decisionAt)}','${iso(due)}')`;
   });
   stack.psql(
     'insert into public.signal_outcomes (signal_key, horizon, label, directional_return_at_horizon, '
-    + `due_at, evaluated_at) values ${values.join(',')};`,
+    + `due_at, evaluated_at, entry_mark_at, exit_mark_at) values ${values.join(',')};`,
   );
 }
 
@@ -316,16 +333,18 @@ test('listUngraded answers at the production recovery limit, where the key list 
 test('trackRecord agrees with the memory store over a sample large enough to publish', async () => {
   const { pg, mem } = both();
   const sigs: SignalRecord[] = [];
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 64; i++) {
     sigs.push(rec(i, { kind: i % 2 === 0 ? 'SWEEP' : 'BLOCK' }));
   }
   const labels = ['POSITIVE', 'NEGATIVE', 'FLAT'] as const;
   await apply([pg, mem], async (st) => {
     for (const r of sigs) await st.writeSignal(r);
     for (const [i, r] of sigs.entries()) {
+      // One long interval per kind leaves 31 eligible grades in each.
+      const exitMarkAt = r.decisionAt + HORIZON_NOMINAL_MS.M15 + (i < 2 ? 18 * MIN : i * 1_000);
       await st.writeOutcome(outcome(r, 'M15', {
         label: labels[i % 3]!, directionalReturnAtHorizon: (i - 20) / 10_000,
-        exitMarkAt: r.decisionAt + HORIZON_NOMINAL_MS.M15 + i * 30_000,
+        exitMarkAt, evaluatedAt: exitMarkAt + 1_000,
       }));
     }
     // The exclusions: synthetic, event-time-only, rights-refused.
@@ -333,7 +352,16 @@ test('trackRecord agrees with the memory store over a sample large enough to pub
     await st.writeSignal(rec(101, { decisionBasis: 'EVENT_TIME_ONLY' }));
     await st.writeSignal(rec(102, { rightsClass: 'UNVERIFIED' }));
   });
-  assert.deepEqual(comparable(await pg.trackRecord()), comparable(await mem.trackRecord()));
+  const report = await pg.trackRecord();
+  // The SQL scan excludes the three ineligible signals before paging.
+  assert.deepEqual(comparable(report, 'pg', sigs.length),
+    comparable(await mem.trackRecord(), 'memory', sigs.length + 3));
+  assert.equal(report.rows.length, 2);
+  for (const row of report.rows) {
+    assert.equal(row.nGraded, 31);
+    assert.equal(row.m15Window?.outside, 1);
+    assert.equal(typeof row.hitRate, 'number');
+  }
 });
 
 test('trackRecord counts a signal that is both event-time-only and rights-refused once, as the memory store does', async () => {
@@ -389,7 +417,11 @@ test('backtest agrees with the memory store, with the numeric bounds evaluated b
     {}, { minPremium: 300_000.5 }, { minScore: 70 }, { underlyings: ['QQQ'] },
     { from: sigs[3]!.decisionAt, to: sigs[8]!.decisionAt }, { isoOnly: true },
   ]) {
-    assert.deepEqual(comparable(await pg.backtest(filter)), comparable(await mem.backtest(filter)),
+    const memory = await mem.backtest(filter);
+    // SQL applies numeric bounds first. Symbol matching happens after paging.
+    const pgScan = 'underlyings' in filter ? sigs.length : memory.matched;
+    assert.deepEqual(comparable(await pg.backtest(filter), 'pg', pgScan),
+      comparable(memory, 'memory', memory.matched),
       `filter ${JSON.stringify(filter)}`);
   }
 });

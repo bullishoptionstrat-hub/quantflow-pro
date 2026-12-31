@@ -32,8 +32,8 @@ import { SupabaseSignalStore } from '../src/persistence/supabaseStore';
 import { MIN_PUBLISHABLE_SAMPLE } from '../src/persistence/types';
 
 const ENTRY = '2026-09-17T14:00:00.000Z';
-/** 32 minutes later: an M15 row measured over twice its horizon. */
-const EXIT = '2026-09-17T14:32:00.000Z';
+/** One minute of drift inside the M15 window. */
+const EXIT = '2026-09-17T14:16:00.000Z';
 
 /**
  * The shared PostgREST-shaped stub (`postgrestStub.ts`), over rows that carry
@@ -95,12 +95,12 @@ test('timestamptz stamps arriving as strings still produce a measured interval',
   assert.equal(mi.n, MIN_PUBLISHABLE_SAMPLE);
   assert.equal(mi.nUndated, 0,
     'raw ISO strings would fail the typeof gate and read as "no row can say"');
-  assert.equal(mi.medianMs, 32 * 60_000);
+  assert.equal(mi.medianMs, 16 * 60_000);
   assert.equal(mi.nominalMs, 15 * 60_000);
 
   const note = report.notes.find((n) => /longer interval than the horizon/.test(n));
   assert.ok(note, 'and the disclosure must fire off real wire data, not only in unit tests');
-  assert.match(note, /median 32min/);
+  assert.match(note, /median 16min/);
 });
 
 test('a blank numeric is absent, not zero', async () => {

@@ -79,10 +79,14 @@ async function seed(
 ) {
   for (let i = 0; i < n; i++) {
     const key = `${over.signalKey ?? 'k'}-${i}`;
-    await s.writeSignal(rec({ ...over, signalKey: key, contentHash: key }));
+    const signal = rec({ ...over, signalKey: key, contentHash: key });
+    await s.writeSignal(signal);
+    const dueAt = signal.decisionAt + 15 * 60_000;
     await s.writeOutcome(outcome({
-      signalKey: key, label,
-      ...(label === 'UNGRADED' ? { ungradedReason: 'side was AMBIGUOUS so no direction was implied' } : {}),
+      signalKey: key, label, dueAt, evaluatedAt: dueAt + 100,
+      ...(label === 'UNGRADED'
+        ? { ungradedReason: 'side was AMBIGUOUS so no direction was implied' }
+        : { entryMarkAt: signal.decisionAt, exitMarkAt: dueAt }),
     }));
   }
 }
@@ -227,11 +231,11 @@ test('the report echoes the exact filter it applied', async () => {
 
 test('the measured-interval disclosure carries into a backtest', async () => {
   // The same disclosure `/api/track-record` publishes: a row filed under M15
-  // but measured over 32 minutes says so. If it fired for the track record and
+  // but measured over 16 minutes says so. If it fired for the track record and
   // not the backtest, the backtest would be the less honest of the two.
   const s = new InMemorySignalStore();
   const ENTRY = T0;
-  const EXIT = T0 + 32 * 60_000;
+  const EXIT = T0 + 16 * 60_000;
   for (let i = 0; i < MIN_PUBLISHABLE_SAMPLE; i++) {
     const key = `slow-${i}`;
     await s.writeSignal(rec({ signalKey: key, contentHash: key }));
@@ -243,7 +247,7 @@ test('the measured-interval disclosure carries into a backtest', async () => {
   const r = await s.backtest({});
   const note = r.notes.find((n) => /longer interval than the horizon/.test(n));
   assert.ok(note, 'the interval disclosure must travel with the shared tally');
-  assert.match(note, /median 32min/);
+  assert.match(note, /median 16min/);
 });
 
 test('assembleBacktest computes no label of its own', () => {

@@ -17,8 +17,8 @@ import { SupabaseSignalStore } from '../src/persistence/supabaseStore';
 import { MIN_PUBLISHABLE_SAMPLE } from '../src/persistence/types';
 
 const ENTRY = '2026-09-17T14:00:00.000Z';
-/** 32 minutes later: an M15 row measured over twice its horizon. */
-const EXIT = '2026-09-17T14:32:00.000Z';
+/** One minute of drift inside the M15 window. */
+const EXIT = '2026-09-17T14:16:00.000Z';
 
 /**
  * The shared PostgREST-shaped stub (`postgrestStub.ts`). The store now counts
@@ -79,7 +79,7 @@ test('timestamptz stamps arriving as strings still produce a measured interval',
   const mi = r.rows[0]!.measuredInterval!;
   assert.equal(mi.n, MIN_PUBLISHABLE_SAMPLE);
   assert.equal(mi.nUndated, 0, 'raw ISO strings would read as "no row can say"');
-  assert.equal(mi.medianMs, 32 * 60_000);
+  assert.equal(mi.medianMs, 16 * 60_000);
   assert.equal(mi.nominalMs, 15 * 60_000);
   assert.ok(r.notes.some((n) => /longer interval than the horizon/.test(n)),
     'the disclosure must fire off real wire data');
