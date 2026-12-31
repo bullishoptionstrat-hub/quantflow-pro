@@ -90,3 +90,27 @@ test('the grid runner reports every cell in plan order under the plan rules', ()
   assert.equal(runWalkForwardGrid({ plan: { ...plan, status: 'DRAFT', frozenAt: null }, config, csv, spec, nowMs: NOW }).status, 'REFUSED');
   assert.equal(runWalkForwardGrid({ plan, config, csv: { ...csv, X: HOLD }, spec, nowMs: NOW }).status, 'REFUSED');
 });
+
+test('replay keeps an exit on the cutoff open in both the fold and the pooled test sample', () => {
+  const plain = runSetupReplay({ config, csv });
+  if (plain.status !== 'OK') return assert.fail();
+  type Idea = { symbol: string; ideaId: string; decidedAt: number | null; state: string };
+  const idea = (plain.report.outcomes as { ideas: Idea[] }).ideas.find((i) => i.state === 'TARGET_FIRST' || i.state === 'STOP_FIRST')!;
+  const end = idea.decidedAt!;
+  const runs = plain.report.runs as { symbol: string; ideas: { ideaId: string; history: { state: string; knownAt: number }[] }[] }[];
+  const entry = runs.find((r) => r.symbol === idea.symbol)!.ideas.find((i) => i.ideaId === idea.ideaId)!
+    .history.find((h) => h.state === 'ACTIONABLE')!.knownAt;
+  assert.ok(entry < end);
+  const readAt = (until: number) => {
+    const r = runWalkForwardReplay({ config, csv, spec: {
+      startMs: entry - D, trainMs: D, testMs: until - entry, embargoMs: 0, endMs: until, mode: 'ROLLING',
+    } });
+    if (r.status !== 'OK') return assert.fail();
+    const [fold] = r.report.folds as { test: { byState: { OPEN: number }; decided: number }; decidedAfterTestEnd: number }[];
+    assert.deepEqual(fold!.test, r.report.outOfSample);
+    return fold!;
+  };
+  const before = readAt(end);
+  assert.ok(before.decidedAfterTestEnd > 0 && before.test.byState.OPEN > 0);
+  assert.ok(readAt(end + 1).test.decided > before.test.decided);
+});

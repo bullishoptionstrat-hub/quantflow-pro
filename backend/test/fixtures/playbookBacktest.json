@@ -1283,11 +1283,12 @@
           }
         }
       ],
-      "version": "backtest-engine/3",
+      "version": "backtest-engine/4",
       "walkForward": {
         "folds": [
           {
             "decidedAfterTestEnd": 0,
+            "decidedAfterTrainEnd": 0,
             "fold": {
               "index": 0,
               "testEndMs": 1767830400000,
@@ -1330,6 +1331,7 @@
           },
           {
             "decidedAfterTestEnd": 0,
+            "decidedAfterTrainEnd": 0,
             "fold": {
               "index": 1,
               "testEndMs": 1767916800000,
@@ -1372,6 +1374,7 @@
           },
           {
             "decidedAfterTestEnd": 0,
+            "decidedAfterTrainEnd": 0,
             "fold": {
               "index": 2,
               "testEndMs": 1768003200000,
@@ -1413,7 +1416,23 @@
             }
           }
         ],
-        "note": "Trades are placed by their entry instant (the ACTIONABLE knownAt). Nothing is fitted per fold.",
+        "note": "Entry time assigns each trade. Each window uses outcomes observed strictly before its end. Later decisions are counted for audit only. The pooled test sample uses each test entry once. Nothing is fitted per fold.",
+        "outOfSample": {
+          "byState": {
+            "AMBIGUOUS_SAME_BAR": 0,
+            "NOT_ENTERED": 0,
+            "OPEN": 0,
+            "STOP_FIRST": 6,
+            "TARGET_FIRST": 0
+          },
+          "decided": 6,
+          "hitRate": null,
+          "meanR": null,
+          "minSample": 30,
+          "netR": null,
+          "suppressed": "INSUFFICIENT_SAMPLE: 6 decided trades, 30 required",
+          "wilson95": null
+        },
         "outsideEveryTestWindow": 2,
         "spec": {
           "embargoMs": 0,
@@ -2387,11 +2406,12 @@
           }
         }
       ],
-      "version": "backtest-engine/3",
+      "version": "backtest-engine/4",
       "walkForward": {
         "folds": [
           {
             "decidedAfterTestEnd": 0,
+            "decidedAfterTrainEnd": 0,
             "fold": {
               "index": 0,
               "testEndMs": 1767830400000,
@@ -2434,6 +2454,7 @@
           },
           {
             "decidedAfterTestEnd": 0,
+            "decidedAfterTrainEnd": 0,
             "fold": {
               "index": 1,
               "testEndMs": 1767916800000,
@@ -2476,6 +2497,7 @@
           },
           {
             "decidedAfterTestEnd": 0,
+            "decidedAfterTrainEnd": 0,
             "fold": {
               "index": 2,
               "testEndMs": 1768003200000,
@@ -2517,7 +2539,23 @@
             }
           }
         ],
-        "note": "Trades are placed by their entry instant (the ACTIONABLE knownAt). Nothing is fitted per fold.",
+        "note": "Entry time assigns each trade. Each window uses outcomes observed strictly before its end. Later decisions are counted for audit only. The pooled test sample uses each test entry once. Nothing is fitted per fold.",
+        "outOfSample": {
+          "byState": {
+            "AMBIGUOUS_SAME_BAR": 0,
+            "NOT_ENTERED": 0,
+            "OPEN": 0,
+            "STOP_FIRST": 3,
+            "TARGET_FIRST": 0
+          },
+          "decided": 3,
+          "hitRate": null,
+          "meanR": null,
+          "minSample": 30,
+          "netR": null,
+          "suppressed": "INSUFFICIENT_SAMPLE: 3 decided trades, 30 required",
+          "wilson95": null
+        },
         "outsideEveryTestWindow": 2,
         "spec": {
           "embargoMs": 0,
@@ -2667,11 +2705,12 @@
           }
         }
       ],
-      "version": "backtest-engine/3",
+      "version": "backtest-engine/4",
       "walkForward": {
         "folds": [
           {
             "decidedAfterTestEnd": 0,
+            "decidedAfterTrainEnd": 0,
             "fold": {
               "index": 0,
               "testEndMs": 1767830400000,
@@ -2714,6 +2753,7 @@
           },
           {
             "decidedAfterTestEnd": 0,
+            "decidedAfterTrainEnd": 0,
             "fold": {
               "index": 1,
               "testEndMs": 1767916800000,
@@ -2756,6 +2796,7 @@
           },
           {
             "decidedAfterTestEnd": 0,
+            "decidedAfterTrainEnd": 0,
             "fold": {
               "index": 2,
               "testEndMs": 1768003200000,
@@ -2797,7 +2838,23 @@
             }
           }
         ],
-        "note": "Trades are placed by their entry instant (the ACTIONABLE knownAt). Nothing is fitted per fold.",
+        "note": "Entry time assigns each trade. Each window uses outcomes observed strictly before its end. Later decisions are counted for audit only. The pooled test sample uses each test entry once. Nothing is fitted per fold.",
+        "outOfSample": {
+          "byState": {
+            "AMBIGUOUS_SAME_BAR": 0,
+            "NOT_ENTERED": 0,
+            "OPEN": 0,
+            "STOP_FIRST": 0,
+            "TARGET_FIRST": 0
+          },
+          "decided": 0,
+          "hitRate": null,
+          "meanR": null,
+          "minSample": 30,
+          "netR": null,
+          "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+          "wilson95": null
+        },
         "outsideEveryTestWindow": 1,
         "spec": {
           "embargoMs": 0,
@@ -3013,11 +3070,12 @@
           }
         }
       ],
-      "version": "backtest-engine/3",
+      "version": "backtest-engine/4",
       "walkForward": {
         "folds": [
           {
             "decidedAfterTestEnd": 0,
+            "decidedAfterTrainEnd": 0,
             "fold": {
               "index": 0,
               "testEndMs": 1767830400000,
@@ -3060,6 +3118,7 @@
           },
           {
             "decidedAfterTestEnd": 0,
+            "decidedAfterTrainEnd": 0,
             "fold": {
               "index": 1,
               "testEndMs": 1767916800000,
@@ -3102,6 +3161,7 @@
           },
           {
             "decidedAfterTestEnd": 0,
+            "decidedAfterTrainEnd": 0,
             "fold": {
               "index": 2,
               "testEndMs": 1768003200000,
@@ -3143,7 +3203,23 @@
             }
           }
         ],
-        "note": "Trades are placed by their entry instant (the ACTIONABLE knownAt). Nothing is fitted per fold.",
+        "note": "Entry time assigns each trade. Each window uses outcomes observed strictly before its end. Later decisions are counted for audit only. The pooled test sample uses each test entry once. Nothing is fitted per fold.",
+        "outOfSample": {
+          "byState": {
+            "AMBIGUOUS_SAME_BAR": 0,
+            "NOT_ENTERED": 0,
+            "OPEN": 0,
+            "STOP_FIRST": 0,
+            "TARGET_FIRST": 0
+          },
+          "decided": 0,
+          "hitRate": null,
+          "meanR": null,
+          "minSample": 30,
+          "netR": null,
+          "suppressed": "INSUFFICIENT_SAMPLE: 0 decided trades, 30 required",
+          "wilson95": null
+        },
         "outsideEveryTestWindow": 1,
         "spec": {
           "embargoMs": 0,
