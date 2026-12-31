@@ -1,0 +1,1206 @@
+{
+  "_note": "SYNTHETIC planted-episode bars through POST /api/setups/playbooks. Not market data; not evidence of an edge. Regenerate with npx tsx tools/fixtures/playbookRunFixture.ts.",
+  "cellRefused": {
+    "report": {
+      "configHash": "b29d8ac0b015a1ca3255891a61eda66c3ac4ecdbba3d2323d23c08853ca4fd9e",
+      "datasets": [
+        {
+          "contentId": "b52f52b26d10b283582955814aee77dbaf141530eb39c5aec3e1f7c5cef71400",
+          "coverage": {
+            "bars": 1950,
+            "firstTOpen": 1767623400000,
+            "lastClosedAt": 1767992400000
+          },
+          "gaps": [
+            {
+              "afterTOpen": 1767646740000,
+              "beforeTOpen": 1767709800000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767733140000,
+              "beforeTOpen": 1767796200000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767819540000,
+              "beforeTOpen": 1767882600000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767905940000,
+              "beforeTOpen": 1767969000000,
+              "missingMinutes": 1050
+            }
+          ],
+          "provenance": "USER_IMPORT",
+          "rejected": [],
+          "symbol": "SPY",
+          "tf": "1m",
+          "timestampMarks": "OPEN"
+        },
+        {
+          "contentId": "584f3184261a111632a102ca1f58c4ed39ba24f85bd7280c334665597472cc85",
+          "coverage": {
+            "bars": 1950,
+            "firstTOpen": 1767623400000,
+            "lastClosedAt": 1767992400000
+          },
+          "gaps": [
+            {
+              "afterTOpen": 1767646740000,
+              "beforeTOpen": 1767709800000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767733140000,
+              "beforeTOpen": 1767796200000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767819540000,
+              "beforeTOpen": 1767882600000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767905940000,
+              "beforeTOpen": 1767969000000,
+              "missingMinutes": 1050
+            }
+          ],
+          "provenance": "USER_IMPORT",
+          "rejected": [],
+          "symbol": "IWM",
+          "tf": "1m",
+          "timestampMarks": "OPEN"
+        }
+      ],
+      "kind": "PLAYBOOK_RUN",
+      "manifest": null,
+      "minSample": 30,
+      "notPooled": "Each hypothesis file sets its sample floor per instrument, so results are reported per symbol and never combined.",
+      "playbooks": [
+        {
+          "cells": [
+            {
+              "counts": {
+                "ORB_OUTCOME": 5,
+                "ORB_SIGNAL": 5
+              },
+              "events": [
+                {
+                  "date": "2026-01-05",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767623700000,
+                  "rangeClose": 590.37,
+                  "rangeHigh": 591.72,
+                  "rangeLow": 589.7,
+                  "rangeOpen": 590,
+                  "side": "LONG"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-05",
+                  "entry": 590.37,
+                  "exit": 589.7,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767623760000,
+                  "netR": -1,
+                  "riskPerUnit": 0.6699999999999591,
+                  "side": "LONG",
+                  "stop": 589.7
+                },
+                {
+                  "date": "2026-01-06",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767710100000,
+                  "rangeClose": 599,
+                  "rangeHigh": 600.13,
+                  "rangeLow": 597.86,
+                  "rangeOpen": 599.05,
+                  "side": "SHORT"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-06",
+                  "entry": 599,
+                  "exit": 600.13,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767719880000,
+                  "netR": -1,
+                  "riskPerUnit": 1.1299999999999955,
+                  "side": "SHORT",
+                  "stop": 600.13
+                },
+                {
+                  "date": "2026-01-07",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767796500000,
+                  "rangeClose": 614.95,
+                  "rangeHigh": 615.66,
+                  "rangeLow": 612.02,
+                  "rangeOpen": 612.41,
+                  "side": "LONG"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-07",
+                  "entry": 614.95,
+                  "exit": 612.02,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767800520000,
+                  "netR": -1,
+                  "riskPerUnit": 2.9300000000000637,
+                  "side": "LONG",
+                  "stop": 612.02
+                },
+                {
+                  "date": "2026-01-08",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767882900000,
+                  "rangeClose": 616.12,
+                  "rangeHigh": 617.62,
+                  "rangeLow": 614.84,
+                  "rangeOpen": 615.63,
+                  "side": "LONG"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-08",
+                  "entry": 616.12,
+                  "exit": 614.84,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767883380000,
+                  "netR": -1,
+                  "riskPerUnit": 1.2799999999999727,
+                  "side": "LONG",
+                  "stop": 614.84
+                },
+                {
+                  "date": "2026-01-09",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767969300000,
+                  "rangeClose": 618.93,
+                  "rangeHigh": 620.38,
+                  "rangeLow": 617.63,
+                  "rangeOpen": 619.28,
+                  "side": "SHORT"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-09",
+                  "entry": 618.93,
+                  "exit": 620.38,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767970560000,
+                  "netR": -1,
+                  "riskPerUnit": 1.4500000000000455,
+                  "side": "SHORT",
+                  "stop": 620.38
+                }
+              ],
+              "status": "OK",
+              "summary": {
+                "gaps": 0,
+                "hypothesis": "research/hypotheses/P-001-opening-range-breakout.md",
+                "meanGrossR": null,
+                "meanNetR": null,
+                "measured": 5,
+                "minSample": 30,
+                "netWinRate": null,
+                "netWinRateInterval": null,
+                "noTrade": 0,
+                "rulesVersion": "opening-range-breakout-rules/1",
+                "signals": 5,
+                "suppressedReason": "n=5 of 30 graded sessions — no rate yet",
+                "symbol": "SPY",
+                "unmeasurable": 0
+              },
+              "symbol": "SPY"
+            },
+            {
+              "reasons": [
+                "P-001 is registered for SPY and QQQ only; got IWM"
+              ],
+              "status": "REFUSED",
+              "symbol": "IWM"
+            }
+          ],
+          "hypothesis": "research/hypotheses/P-001-opening-range-breakout.md",
+          "id": "P-001",
+          "params": {
+            "costs": {
+              "commissionPerUnit": 0.005,
+              "slippageTicks": 1
+            }
+          },
+          "registeredFor": [
+            "SPY",
+            "QQQ"
+          ],
+          "requested": true,
+          "rulesVersion": "opening-range-breakout-rules/1"
+        },
+        {
+          "cells": [],
+          "hypothesis": "research/hypotheses/P-002-intraday-momentum.md",
+          "id": "P-002",
+          "params": null,
+          "registeredFor": null,
+          "requested": false,
+          "rulesVersion": "intraday-momentum-rules/1"
+        },
+        {
+          "cells": [],
+          "hypothesis": "research/hypotheses/P-003-spring-failed-auction.md",
+          "id": "P-003",
+          "params": null,
+          "registeredFor": null,
+          "requested": false,
+          "rulesVersion": "spring-failed-auction-rules/1"
+        }
+      ],
+      "scope": "The three frozen Phase 3 playbooks (P-001, P-002, P-003) run over the imported bars, per symbol. Each is a pre-registered hypothesis, not a trading rule; the detectors are the playbooks' own and run at their frozen definitions. Results are never pooled across symbols, and no rate, mean or interval is published below the per-instrument floor. Nothing here is evidence of an edge.",
+      "timestampMarks": "OPEN",
+      "version": "playbook-run/1"
+    },
+    "status": "OK"
+  },
+  "ok": {
+    "report": {
+      "configHash": "01d1c8e327fd68c921cc88fe31e6a05fdc843bfb11dc681fef63e2d4f7578436",
+      "datasets": [
+        {
+          "contentId": "b52f52b26d10b283582955814aee77dbaf141530eb39c5aec3e1f7c5cef71400",
+          "coverage": {
+            "bars": 1950,
+            "firstTOpen": 1767623400000,
+            "lastClosedAt": 1767992400000
+          },
+          "gaps": [
+            {
+              "afterTOpen": 1767646740000,
+              "beforeTOpen": 1767709800000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767733140000,
+              "beforeTOpen": 1767796200000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767819540000,
+              "beforeTOpen": 1767882600000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767905940000,
+              "beforeTOpen": 1767969000000,
+              "missingMinutes": 1050
+            }
+          ],
+          "provenance": "USER_IMPORT",
+          "rejected": [],
+          "symbol": "SPY",
+          "tf": "1m",
+          "timestampMarks": "OPEN"
+        },
+        {
+          "contentId": "584f3184261a111632a102ca1f58c4ed39ba24f85bd7280c334665597472cc85",
+          "coverage": {
+            "bars": 1950,
+            "firstTOpen": 1767623400000,
+            "lastClosedAt": 1767992400000
+          },
+          "gaps": [
+            {
+              "afterTOpen": 1767646740000,
+              "beforeTOpen": 1767709800000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767733140000,
+              "beforeTOpen": 1767796200000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767819540000,
+              "beforeTOpen": 1767882600000,
+              "missingMinutes": 1050
+            },
+            {
+              "afterTOpen": 1767905940000,
+              "beforeTOpen": 1767969000000,
+              "missingMinutes": 1050
+            }
+          ],
+          "provenance": "USER_IMPORT",
+          "rejected": [],
+          "symbol": "QQQ",
+          "tf": "1m",
+          "timestampMarks": "OPEN"
+        }
+      ],
+      "kind": "PLAYBOOK_RUN",
+      "manifest": null,
+      "minSample": 30,
+      "notPooled": "Each hypothesis file sets its sample floor per instrument, so results are reported per symbol and never combined.",
+      "playbooks": [
+        {
+          "cells": [
+            {
+              "counts": {
+                "ORB_OUTCOME": 5,
+                "ORB_SIGNAL": 5
+              },
+              "events": [
+                {
+                  "date": "2026-01-05",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767623700000,
+                  "rangeClose": 590.37,
+                  "rangeHigh": 591.72,
+                  "rangeLow": 589.7,
+                  "rangeOpen": 590,
+                  "side": "LONG"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-05",
+                  "entry": 590.37,
+                  "exit": 589.7,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767623760000,
+                  "netR": -1,
+                  "riskPerUnit": 0.6699999999999591,
+                  "side": "LONG",
+                  "stop": 589.7
+                },
+                {
+                  "date": "2026-01-06",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767710100000,
+                  "rangeClose": 599,
+                  "rangeHigh": 600.13,
+                  "rangeLow": 597.86,
+                  "rangeOpen": 599.05,
+                  "side": "SHORT"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-06",
+                  "entry": 599,
+                  "exit": 600.13,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767719880000,
+                  "netR": -1,
+                  "riskPerUnit": 1.1299999999999955,
+                  "side": "SHORT",
+                  "stop": 600.13
+                },
+                {
+                  "date": "2026-01-07",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767796500000,
+                  "rangeClose": 614.95,
+                  "rangeHigh": 615.66,
+                  "rangeLow": 612.02,
+                  "rangeOpen": 612.41,
+                  "side": "LONG"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-07",
+                  "entry": 614.95,
+                  "exit": 612.02,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767800520000,
+                  "netR": -1,
+                  "riskPerUnit": 2.9300000000000637,
+                  "side": "LONG",
+                  "stop": 612.02
+                },
+                {
+                  "date": "2026-01-08",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767882900000,
+                  "rangeClose": 616.12,
+                  "rangeHigh": 617.62,
+                  "rangeLow": 614.84,
+                  "rangeOpen": 615.63,
+                  "side": "LONG"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-08",
+                  "entry": 616.12,
+                  "exit": 614.84,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767883380000,
+                  "netR": -1,
+                  "riskPerUnit": 1.2799999999999727,
+                  "side": "LONG",
+                  "stop": 614.84
+                },
+                {
+                  "date": "2026-01-09",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767969300000,
+                  "rangeClose": 618.93,
+                  "rangeHigh": 620.38,
+                  "rangeLow": 617.63,
+                  "rangeOpen": 619.28,
+                  "side": "SHORT"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-09",
+                  "entry": 618.93,
+                  "exit": 620.38,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767970560000,
+                  "netR": -1,
+                  "riskPerUnit": 1.4500000000000455,
+                  "side": "SHORT",
+                  "stop": 620.38
+                }
+              ],
+              "status": "OK",
+              "summary": {
+                "gaps": 0,
+                "hypothesis": "research/hypotheses/P-001-opening-range-breakout.md",
+                "meanGrossR": null,
+                "meanNetR": null,
+                "measured": 5,
+                "minSample": 30,
+                "netWinRate": null,
+                "netWinRateInterval": null,
+                "noTrade": 0,
+                "rulesVersion": "opening-range-breakout-rules/1",
+                "signals": 5,
+                "suppressedReason": "n=5 of 30 graded sessions — no rate yet",
+                "symbol": "SPY",
+                "unmeasurable": 0
+              },
+              "symbol": "SPY"
+            },
+            {
+              "counts": {
+                "ORB_OUTCOME": 5,
+                "ORB_SIGNAL": 5
+              },
+              "events": [
+                {
+                  "date": "2026-01-05",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767623700000,
+                  "rangeClose": 520.32,
+                  "rangeHigh": 521.2,
+                  "rangeLow": 519.39,
+                  "rangeOpen": 520,
+                  "side": "LONG"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-05",
+                  "entry": 520.32,
+                  "exit": 519.39,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767623760000,
+                  "netR": -1,
+                  "riskPerUnit": 0.9300000000000637,
+                  "side": "LONG",
+                  "stop": 519.39
+                },
+                {
+                  "date": "2026-01-06",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767710100000,
+                  "rangeClose": 518.18,
+                  "rangeHigh": 519.65,
+                  "rangeLow": 517.47,
+                  "rangeOpen": 518.43,
+                  "side": "SHORT"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-06",
+                  "entry": 518.18,
+                  "exit": 519.65,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767712800000,
+                  "netR": -1,
+                  "riskPerUnit": 1.4700000000000273,
+                  "side": "SHORT",
+                  "stop": 519.65
+                },
+                {
+                  "date": "2026-01-07",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767796500000,
+                  "rangeClose": 499.87,
+                  "rangeHigh": 500.09,
+                  "rangeLow": 498.36,
+                  "rangeOpen": 498.89,
+                  "side": "LONG"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-07",
+                  "entry": 499.87,
+                  "exit": 498.36,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767796680000,
+                  "netR": -1,
+                  "riskPerUnit": 1.509999999999991,
+                  "side": "LONG",
+                  "stop": 498.36
+                },
+                {
+                  "date": "2026-01-08",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767882900000,
+                  "rangeClose": 489.39,
+                  "rangeHigh": 491.45,
+                  "rangeLow": 488.57,
+                  "rangeOpen": 490.54,
+                  "side": "SHORT"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-08",
+                  "entry": 489.39,
+                  "exit": 491.45,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767883980000,
+                  "netR": -1,
+                  "riskPerUnit": 2.0600000000000023,
+                  "side": "SHORT",
+                  "stop": 491.45
+                },
+                {
+                  "date": "2026-01-09",
+                  "kind": "ORB_SIGNAL",
+                  "knownAt": 1767969300000,
+                  "rangeClose": 514.12,
+                  "rangeHigh": 514.89,
+                  "rangeLow": 512.89,
+                  "rangeOpen": 513.39,
+                  "side": "LONG"
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-09",
+                  "entry": 514.12,
+                  "exit": 512.89,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "ORB_OUTCOME",
+                  "knownAt": 1767969420000,
+                  "netR": -1,
+                  "riskPerUnit": 1.2300000000000182,
+                  "side": "LONG",
+                  "stop": 512.89
+                }
+              ],
+              "status": "OK",
+              "summary": {
+                "gaps": 0,
+                "hypothesis": "research/hypotheses/P-001-opening-range-breakout.md",
+                "meanGrossR": null,
+                "meanNetR": null,
+                "measured": 5,
+                "minSample": 30,
+                "netWinRate": null,
+                "netWinRateInterval": null,
+                "noTrade": 0,
+                "rulesVersion": "opening-range-breakout-rules/1",
+                "signals": 5,
+                "suppressedReason": "n=5 of 30 graded sessions — no rate yet",
+                "symbol": "QQQ",
+                "unmeasurable": 0
+              },
+              "symbol": "QQQ"
+            }
+          ],
+          "hypothesis": "research/hypotheses/P-001-opening-range-breakout.md",
+          "id": "P-001",
+          "params": {
+            "costs": {
+              "commissionPerUnit": 0.005,
+              "slippageTicks": 1
+            }
+          },
+          "registeredFor": [
+            "SPY",
+            "QQQ"
+          ],
+          "requested": true,
+          "rulesVersion": "opening-range-breakout-rules/1"
+        },
+        {
+          "cells": [
+            {
+              "counts": {
+                "IM_OUTCOME": 4,
+                "IM_SIGNAL": 4,
+                "IM_UNMEASURABLE": 1
+              },
+              "events": [
+                {
+                  "date": "2026-01-05",
+                  "kind": "IM_UNMEASURABLE",
+                  "knownAt": 1767623460000,
+                  "reason": "no bar closing at the previous session's close (2026-01-02)"
+                },
+                {
+                  "date": "2026-01-06",
+                  "firstHalfClose": 595.12,
+                  "kind": "IM_SIGNAL",
+                  "knownAt": 1767711600000,
+                  "prevClose": 599.05,
+                  "r1": -0.006560387279859747,
+                  "side": "SHORT"
+                },
+                {
+                  "date": "2026-01-06",
+                  "entry": 608.53,
+                  "exit": 612.41,
+                  "grossBp": -63.76020902831403,
+                  "hit": false,
+                  "kind": "IM_OUTCOME",
+                  "knownAt": 1767733200000,
+                  "lastHalfReturnBp": 63.76020902831403,
+                  "netBp": -65.76020902831402,
+                  "side": "SHORT"
+                },
+                {
+                  "date": "2026-01-07",
+                  "firstHalfClose": 616.77,
+                  "kind": "IM_SIGNAL",
+                  "knownAt": 1767798000000,
+                  "prevClose": 612.41,
+                  "r1": 0.007119413464835578,
+                  "side": "LONG"
+                },
+                {
+                  "date": "2026-01-07",
+                  "entry": 618.28,
+                  "exit": 615.63,
+                  "grossBp": -42.860839748980474,
+                  "hit": false,
+                  "kind": "IM_OUTCOME",
+                  "knownAt": 1767819600000,
+                  "lastHalfReturnBp": -42.860839748980474,
+                  "netBp": -44.860839748980474,
+                  "side": "LONG"
+                },
+                {
+                  "date": "2026-01-08",
+                  "firstHalfClose": 614.76,
+                  "kind": "IM_SIGNAL",
+                  "knownAt": 1767884400000,
+                  "prevClose": 615.63,
+                  "r1": -0.0014131864918863757,
+                  "side": "SHORT"
+                },
+                {
+                  "date": "2026-01-08",
+                  "entry": 619.27,
+                  "exit": 619.28,
+                  "grossBp": -0.16148045279162915,
+                  "hit": false,
+                  "kind": "IM_OUTCOME",
+                  "knownAt": 1767906000000,
+                  "lastHalfReturnBp": 0.16148045279162915,
+                  "netBp": -2.161480452791629,
+                  "side": "SHORT"
+                },
+                {
+                  "date": "2026-01-09",
+                  "firstHalfClose": 620.34,
+                  "kind": "IM_SIGNAL",
+                  "knownAt": 1767970800000,
+                  "prevClose": 619.28,
+                  "r1": 0.0017116651595401322,
+                  "side": "LONG"
+                },
+                {
+                  "date": "2026-01-09",
+                  "entry": 630.59,
+                  "exit": 627.67,
+                  "grossBp": -46.305840562014254,
+                  "hit": false,
+                  "kind": "IM_OUTCOME",
+                  "knownAt": 1767992400000,
+                  "lastHalfReturnBp": -46.305840562014254,
+                  "netBp": -48.305840562014254,
+                  "side": "LONG"
+                }
+              ],
+              "status": "OK",
+              "summary": {
+                "hitRate": null,
+                "hitRateInterval": null,
+                "hypothesis": "research/hypotheses/P-002-intraday-momentum.md",
+                "meanNetBp": null,
+                "measured": 4,
+                "minSample": 30,
+                "noSignal": 0,
+                "rulesVersion": "intraday-momentum-rules/1",
+                "signals": 4,
+                "suppressedReason": "n=4 of 30 measured sessions — no rate yet",
+                "unmeasurable": 1
+              },
+              "symbol": "SPY"
+            },
+            {
+              "counts": {
+                "IM_OUTCOME": 4,
+                "IM_SIGNAL": 4,
+                "IM_UNMEASURABLE": 1
+              },
+              "events": [
+                {
+                  "date": "2026-01-05",
+                  "kind": "IM_UNMEASURABLE",
+                  "knownAt": 1767623460000,
+                  "reason": "no bar closing at the previous session's close (2026-01-02)"
+                },
+                {
+                  "date": "2026-01-06",
+                  "firstHalfClose": 514.31,
+                  "kind": "IM_SIGNAL",
+                  "knownAt": 1767711600000,
+                  "prevClose": 518.43,
+                  "r1": -0.007947070964257508,
+                  "side": "SHORT"
+                },
+                {
+                  "date": "2026-01-06",
+                  "entry": 501.23,
+                  "exit": 498.89,
+                  "grossBp": 46.68515451988209,
+                  "hit": true,
+                  "kind": "IM_OUTCOME",
+                  "knownAt": 1767733200000,
+                  "lastHalfReturnBp": -46.68515451988209,
+                  "netBp": 44.68515451988209,
+                  "side": "SHORT"
+                },
+                {
+                  "date": "2026-01-07",
+                  "firstHalfClose": 502.4,
+                  "kind": "IM_SIGNAL",
+                  "knownAt": 1767798000000,
+                  "prevClose": 498.89,
+                  "r1": 0.007035619074345023,
+                  "side": "LONG"
+                },
+                {
+                  "date": "2026-01-07",
+                  "entry": 490.31,
+                  "exit": 490.54,
+                  "grossBp": 4.690909832554269,
+                  "hit": true,
+                  "kind": "IM_OUTCOME",
+                  "knownAt": 1767819600000,
+                  "lastHalfReturnBp": 4.690909832554269,
+                  "netBp": 2.6909098325542686,
+                  "side": "LONG"
+                },
+                {
+                  "date": "2026-01-08",
+                  "firstHalfClose": 491.65,
+                  "kind": "IM_SIGNAL",
+                  "knownAt": 1767884400000,
+                  "prevClose": 490.54,
+                  "r1": 0.002262812410812387,
+                  "side": "LONG"
+                },
+                {
+                  "date": "2026-01-08",
+                  "entry": 509.98,
+                  "exit": 513.39,
+                  "grossBp": 66.86536726930426,
+                  "hit": true,
+                  "kind": "IM_OUTCOME",
+                  "knownAt": 1767906000000,
+                  "lastHalfReturnBp": 66.86536726930426,
+                  "netBp": 64.86536726930426,
+                  "side": "LONG"
+                },
+                {
+                  "date": "2026-01-09",
+                  "firstHalfClose": 512.54,
+                  "kind": "IM_SIGNAL",
+                  "knownAt": 1767970800000,
+                  "prevClose": 513.39,
+                  "r1": -0.0016556613880286397,
+                  "side": "SHORT"
+                },
+                {
+                  "date": "2026-01-09",
+                  "entry": 492.39,
+                  "exit": 493.17,
+                  "grossBp": -15.841101565832183,
+                  "hit": false,
+                  "kind": "IM_OUTCOME",
+                  "knownAt": 1767992400000,
+                  "lastHalfReturnBp": 15.841101565832183,
+                  "netBp": -17.841101565832183,
+                  "side": "SHORT"
+                }
+              ],
+              "status": "OK",
+              "summary": {
+                "hitRate": null,
+                "hitRateInterval": null,
+                "hypothesis": "research/hypotheses/P-002-intraday-momentum.md",
+                "meanNetBp": null,
+                "measured": 4,
+                "minSample": 30,
+                "noSignal": 0,
+                "rulesVersion": "intraday-momentum-rules/1",
+                "signals": 4,
+                "suppressedReason": "n=4 of 30 measured sessions — no rate yet",
+                "unmeasurable": 1
+              },
+              "symbol": "QQQ"
+            }
+          ],
+          "hypothesis": "research/hypotheses/P-002-intraday-momentum.md",
+          "id": "P-002",
+          "params": {
+            "costBpRoundTrip": 2
+          },
+          "registeredFor": null,
+          "requested": true,
+          "rulesVersion": "intraday-momentum-rules/1"
+        },
+        {
+          "cells": [
+            {
+              "counts": {
+                "P3_NO_RECLAIM": 4,
+                "P3_OUTCOME": 2,
+                "P3_TRADE": 2
+              },
+              "events": [
+                {
+                  "date": "2026-01-06",
+                  "kind": "P3_NO_RECLAIM",
+                  "knownAt": 1767709860000,
+                  "level": "VAH",
+                  "levelPrice": 598.25,
+                  "profileDate": "2026-01-05",
+                  "side": "SHORT",
+                  "sweepKind": "ACCEPTED_BEYOND"
+                },
+                {
+                  "date": "2026-01-06",
+                  "kind": "P3_NO_RECLAIM",
+                  "knownAt": 1767715620000,
+                  "level": "VAL",
+                  "levelPrice": 592.25,
+                  "profileDate": "2026-01-05",
+                  "side": "LONG",
+                  "sweepKind": "ACCEPTED_BEYOND"
+                },
+                {
+                  "date": "2026-01-07",
+                  "kind": "P3_NO_RECLAIM",
+                  "knownAt": 1767796260000,
+                  "level": "VAH",
+                  "levelPrice": 610.9,
+                  "profileDate": "2026-01-06",
+                  "side": "SHORT",
+                  "sweepKind": "ACCEPTED_BEYOND"
+                },
+                {
+                  "date": "2026-01-08",
+                  "kind": "P3_NO_RECLAIM",
+                  "knownAt": 1767882660000,
+                  "level": "VAH",
+                  "levelPrice": 615.6500000000001,
+                  "profileDate": "2026-01-07",
+                  "side": "SHORT",
+                  "sweepKind": "ACCEPTED_BEYOND"
+                },
+                {
+                  "date": "2026-01-09",
+                  "entry": 617.11,
+                  "kind": "P3_TRADE",
+                  "knownAt": 1767974580000,
+                  "level": "VAL",
+                  "levelPrice": 616.6500000000001,
+                  "profileDate": "2026-01-08",
+                  "side": "LONG",
+                  "stop": 616.2,
+                  "target": 622.125
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-09",
+                  "entry": 617.11,
+                  "exit": 616.2,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "P3_OUTCOME",
+                  "knownAt": 1767976200000,
+                  "level": "VAL",
+                  "levelPrice": 616.6500000000001,
+                  "netR": -1,
+                  "profileDate": "2026-01-08",
+                  "riskPerUnit": 0.9099999999999682,
+                  "side": "LONG",
+                  "stop": 616.2,
+                  "target": 622.125
+                },
+                {
+                  "date": "2026-01-09",
+                  "entry": 624.75,
+                  "kind": "P3_TRADE",
+                  "knownAt": 1767988560000,
+                  "level": "VAH",
+                  "levelPrice": 624.85,
+                  "profileDate": "2026-01-08",
+                  "side": "SHORT",
+                  "stop": 624.88,
+                  "target": 622.125
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-09",
+                  "entry": 624.75,
+                  "exit": 624.88,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "P3_OUTCOME",
+                  "knownAt": 1767988620000,
+                  "level": "VAH",
+                  "levelPrice": 624.85,
+                  "netR": -1,
+                  "profileDate": "2026-01-08",
+                  "riskPerUnit": 0.12999999999999545,
+                  "side": "SHORT",
+                  "stop": 624.88,
+                  "target": 622.125
+                }
+              ],
+              "status": "OK",
+              "summary": {
+                "ambiguous": 0,
+                "gaps": 0,
+                "hypothesis": "research/hypotheses/P-003-spring-failed-auction.md",
+                "meanGrossR": null,
+                "meanNetR": null,
+                "measured": 2,
+                "minSample": 30,
+                "netWinRate": null,
+                "netWinRateInterval": null,
+                "noReclaim": 4,
+                "rulesVersion": "spring-failed-auction-rules/1",
+                "suppressedReason": "n=2 of 30 graded trades — no rate yet",
+                "trades": 2,
+                "unmeasurable": 0
+              },
+              "symbol": "SPY"
+            },
+            {
+              "counts": {
+                "P3_NO_RECLAIM": 5,
+                "P3_OUTCOME": 2,
+                "P3_TRADE": 2
+              },
+              "events": [
+                {
+                  "date": "2026-01-06",
+                  "entry": 515.93,
+                  "kind": "P3_TRADE",
+                  "knownAt": 1767710400000,
+                  "level": "VAL",
+                  "levelPrice": 515.65,
+                  "profileDate": "2026-01-05",
+                  "side": "LONG",
+                  "stop": 515.39,
+                  "target": 518.575
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-06",
+                  "entry": 515.93,
+                  "exit": 515.39,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "P3_OUTCOME",
+                  "knownAt": 1767710520000,
+                  "level": "VAL",
+                  "levelPrice": 515.65,
+                  "netR": -1,
+                  "profileDate": "2026-01-05",
+                  "riskPerUnit": 0.5399999999999636,
+                  "side": "LONG",
+                  "stop": 515.39,
+                  "target": 518.575
+                },
+                {
+                  "date": "2026-01-06",
+                  "kind": "P3_NO_RECLAIM",
+                  "knownAt": 1767713100000,
+                  "level": "VAH",
+                  "levelPrice": 520.9,
+                  "profileDate": "2026-01-05",
+                  "side": "SHORT",
+                  "sweepKind": "ACCEPTED_BEYOND"
+                },
+                {
+                  "date": "2026-01-07",
+                  "kind": "P3_NO_RECLAIM",
+                  "knownAt": 1767796260000,
+                  "level": "VAL",
+                  "levelPrice": 503.6,
+                  "profileDate": "2026-01-06",
+                  "side": "LONG",
+                  "sweepKind": "ACCEPTED_BEYOND"
+                },
+                {
+                  "date": "2026-01-08",
+                  "kind": "P3_NO_RECLAIM",
+                  "knownAt": 1767887100000,
+                  "level": "VAL",
+                  "levelPrice": 487.05,
+                  "profileDate": "2026-01-07",
+                  "side": "LONG",
+                  "sweepKind": "ACCEPTED_BEYOND"
+                },
+                {
+                  "date": "2026-01-08",
+                  "kind": "P3_NO_RECLAIM",
+                  "knownAt": 1767892560000,
+                  "level": "VAH",
+                  "levelPrice": 497.25,
+                  "profileDate": "2026-01-07",
+                  "side": "SHORT",
+                  "sweepKind": "ACCEPTED_BEYOND"
+                },
+                {
+                  "date": "2026-01-09",
+                  "entry": 513.72,
+                  "kind": "P3_TRADE",
+                  "knownAt": 1767969060000,
+                  "level": "VAH",
+                  "levelPrice": 513.95,
+                  "profileDate": "2026-01-08",
+                  "side": "SHORT",
+                  "stop": 514.44,
+                  "target": 500.175
+                },
+                {
+                  "costPerUnit": 0.015,
+                  "date": "2026-01-09",
+                  "entry": 513.72,
+                  "exit": 514.44,
+                  "exitReason": "STOP",
+                  "grossR": -1,
+                  "kind": "P3_OUTCOME",
+                  "knownAt": 1767969120000,
+                  "level": "VAH",
+                  "levelPrice": 513.95,
+                  "netR": -1,
+                  "profileDate": "2026-01-08",
+                  "riskPerUnit": 0.7200000000000273,
+                  "side": "SHORT",
+                  "stop": 514.44,
+                  "target": 500.175
+                },
+                {
+                  "date": "2026-01-09",
+                  "kind": "P3_NO_RECLAIM",
+                  "knownAt": 1767985860000,
+                  "level": "VAL",
+                  "levelPrice": 493.55,
+                  "profileDate": "2026-01-08",
+                  "side": "LONG",
+                  "sweepKind": "ACCEPTED_BEYOND"
+                }
+              ],
+              "status": "OK",
+              "summary": {
+                "ambiguous": 0,
+                "gaps": 0,
+                "hypothesis": "research/hypotheses/P-003-spring-failed-auction.md",
+                "meanGrossR": null,
+                "meanNetR": null,
+                "measured": 2,
+                "minSample": 30,
+                "netWinRate": null,
+                "netWinRateInterval": null,
+                "noReclaim": 5,
+                "rulesVersion": "spring-failed-auction-rules/1",
+                "suppressedReason": "n=2 of 30 graded trades — no rate yet",
+                "trades": 2,
+                "unmeasurable": 0
+              },
+              "symbol": "QQQ"
+            }
+          ],
+          "hypothesis": "research/hypotheses/P-003-spring-failed-auction.md",
+          "id": "P-003",
+          "params": {
+            "basis": "TPO",
+            "binSize": {
+              "QQQ": 0.05,
+              "SPY": 0.05
+            },
+            "costs": {
+              "commissionPerUnit": 0.005,
+              "slippageTicks": 1
+            }
+          },
+          "registeredFor": null,
+          "requested": true,
+          "rulesVersion": "spring-failed-auction-rules/1"
+        }
+      ],
+      "scope": "The three frozen Phase 3 playbooks (P-001, P-002, P-003) run over the imported bars, per symbol. Each is a pre-registered hypothesis, not a trading rule; the detectors are the playbooks' own and run at their frozen definitions. Results are never pooled across symbols, and no rate, mean or interval is published below the per-instrument floor. Nothing here is evidence of an edge.",
+      "timestampMarks": "OPEN",
+      "version": "playbook-run/1"
+    },
+    "status": "OK"
+  },
+  "refused": {
+    "reasons": [
+      "config.playbooks.P-001.costs: cost model: not supplied; there is no default"
+    ],
+    "status": "REFUSED"
+  }
+}
