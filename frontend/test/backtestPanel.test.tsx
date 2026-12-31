@@ -219,8 +219,33 @@ describe('backtest panel', () => {
     const full = report('full')
     expect(screen.getAllByTestId('summary-suppressed')[0].textContent).toContain(full.summary.suppressed!)
     expect(screen.queryByTestId('summary-rate')).toBeNull()
+    const windows = screen.getByRole('region', { name: 'Walk-forward results' })
+    expect(windows.textContent).toContain('Pooled test windows')
+    expect(windows.textContent).toContain(full.walkForward.outOfSample!.suppressed!)
+    expect(windows.textContent).toContain(`${full.walkForward.outsideEveryTestWindow} entries outside`)
+    expect(windows.textContent).toContain('Resolved at or after cutoff')
     expect(screen.getByTestId('refused-entries').querySelectorAll('li').length).toBe(full.refusedEntries.length)
     expect(screen.getAllByTestId('trade-row').length).toBe(full.trades.length)
+  })
+
+  test('a legacy report never presents its old fold rates as cutoff-checked', async () => {
+    const { BacktestReportView } = await import('@/components/setups/BacktestPanel')
+    const full = report('full')
+    const { outOfSample: _old, ...legacy } = full.walkForward
+    render(<BacktestReportView report={{ ...full, walkForward: legacy }} />)
+    expect(screen.getByText(/older report lacks cutoff checks/)).toBeDefined()
+    expect(screen.queryByText(/Pooled test windows/)).toBeNull()
+  })
+
+  test('a published pooled result shows its Wilson bounds, mean and net R', async () => {
+    const { BacktestReportView } = await import('@/components/setups/BacktestPanel')
+    const full = report('full')
+    const pooled = { ...full.walkForward.outOfSample!, byState: { TARGET_FIRST: 15, STOP_FIRST: 15 },
+      decided: 30, hitRate: 0.5, wilson95: { low: 0.332, high: 0.668 }, meanR: 0.5, netR: 15, suppressed: null }
+    render(<BacktestReportView report={{ ...full, walkForward: { ...full.walkForward, outOfSample: pooled } }} />)
+    const line = screen.getByTestId('summary-rate').textContent
+    expect(line).toContain('50.0% (95% Wilson interval 33.2–66.8%)')
+    expect(line).toContain('mean 0.50R · net 15.00R')
   })
 
   test('ADD TO JOURNAL needs units, saves PAPER entries, and a second click adds nothing', async () => {

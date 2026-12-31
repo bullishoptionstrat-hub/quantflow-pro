@@ -51,7 +51,7 @@ export interface PlaybookSummary {
   hitRate: number | null
   meanR: number | null
   netR: number | null
-  wilson95: [number, number] | null
+  wilson95: { low: number; high: number } | null
   suppressed: string | null
 }
 
@@ -74,7 +74,18 @@ export interface PlaybookBacktestReport {
   datasets: { symbol: string; contentId: string; provenance: string; rejected: unknown[]; gaps: unknown[] }[]
   summary: PlaybookSummary
   refusedEntries: { symbol: string; ideaId: string; at: number; reasons: string[] }[]
-  walkForward: { folds: { fold: { index: number; trainStartMs: number; trainEndMs: number; testStartMs: number; testEndMs: number }; train: PlaybookSummary; test: PlaybookSummary }[] } & Record<string, unknown>
+  walkForward: {
+    // Older reports have no pooled point-in-time result.
+    outOfSample?: PlaybookSummary
+    outsideEveryTestWindow: number
+    folds: {
+      fold: { index: number; trainStartMs: number; trainEndMs: number; testStartMs: number; testEndMs: number }
+      train: PlaybookSummary
+      test: PlaybookSummary
+      decidedAfterTrainEnd?: number
+      decidedAfterTestEnd: number
+    }[]
+  }
   overfitting: { suppressed: string | null } & Record<string, unknown>
   trades: PlaybookTrade[]
 }

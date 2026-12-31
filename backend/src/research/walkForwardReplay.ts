@@ -8,7 +8,8 @@
  * window by its ACTIONABLE `knownAt` (the instant the idea existed), never by
  * its outcome time. An idea that is ACTIONABLE inside a test window but is
  * decided after that window ends is counted in `decidedAfterTestEnd`, because
- * its label reaches past the fold. Ideas in an embargo or outside every test
+ * its label reaches past the fold. It remains OPEN for that test and the
+ * pooled result. Ideas in an embargo or outside every test
  * window are counted, not dropped.
  *
  * Nothing is fitted: the definitions are fixed, and in the grid every cell is
@@ -20,10 +21,10 @@ import { MIN_PUBLISHABLE_SAMPLE } from '../persistence/types';
 import { runSensitivityGrid, gridCells } from './sensitivityGrid';
 import { runSetupReplay } from './setupReplay';
 import type { OutcomeState } from './setupOutcome';
-import { walkForwardFolds, walkForwardRefusals, wilsonInterval, type Fold, type WalkForwardSpec } from './walkForward';
+import { scoreWalkForward, walkForwardFolds, walkForwardRefusals, wilsonInterval, type WalkForwardSpec } from './walkForward';
 import type { Preregistration } from './preregistration';
 
-export const WALK_FORWARD_REPLAY_VERSION = 'wf-replay/1';
+export const WALK_FORWARD_REPLAY_VERSION = 'wf-replay/2';
 
 export interface WindowSummary {
   byState: Record<OutcomeState, number>;
@@ -47,8 +48,6 @@ function summarise(rows: readonly GradedRow[]): WindowSummary {
   return { byState, decided, hitRate: byState.TARGET_FIRST / decided, wilson95: wilsonInterval(byState.TARGET_FIRST, decided), suppressed: null };
 }
 
-const inside = (t: number, a: number, b: number) => t >= a && t < b;
-
 export function runWalkForwardReplay(input: { config: unknown; csv: Record<string, string>; spec: WalkForwardSpec }): WfResult {
   const sr = walkForwardRefusals(input.spec ?? ({} as WalkForwardSpec));
   if (sr.length > 0) return { status: 'REFUSED', reasons: sr.map((x) => `spec: ${x}`) };
@@ -64,22 +63,15 @@ export function runWalkForwardReplay(input: { config: unknown; csv: Record<strin
       if (t !== undefined) actionableAt.set(`${run.symbol}|${i.ideaId}`, t.knownAt);
     }
   }
-  const graded = ((r.report.outcomes as { ideas: GradedRow[] }).ideas).map((g) => ({ ...g, at: actionableAt.get(`${g.symbol}|${g.ideaId}`)! }));
-
-  let outside = 0;
-  for (const g of graded) if (!folds.some((f) => inside(g.at, f.testStartMs, f.testEndMs))) outside++;
-  const oos: GradedRow[] = [];
-  const perFold = folds.map((f: Fold) => {
-    const test = graded.filter((g) => inside(g.at, f.testStartMs, f.testEndMs));
-    const train = graded.filter((g) => inside(g.at, f.trainStartMs, f.trainEndMs));
-    oos.push(...test);
-    return {
-      fold: f,
-      train: summarise(train),
-      test: summarise(test),
-      decidedAfterTestEnd: test.filter((g) => g.decidedAt !== null && g.decidedAt >= f.testEndMs).length,
-    };
-  });
+  const graded = (r.report.outcomes as { ideas: GradedRow[] }).ideas;
+  const timed: (GradedRow & { entryAt: number })[] = [];
+  for (const g of graded) {
+    const entryAt = actionableAt.get(`${g.symbol}|${g.ideaId}`);
+    if (entryAt === undefined) return { status: 'REFUSED', reasons: [`No ACTIONABLE time for ${g.symbol} ${g.ideaId}`] };
+    timed.push({ symbol: g.symbol, ideaId: g.ideaId, state: g.state, decidedAt: g.decidedAt, entryAt });
+  }
+  const scores = scoreWalkForward(timed, folds,
+    (g) => ({ ...g, state: 'OPEN' as const, decidedAt: null }), (rows) => summarise(rows));
 
   return {
     status: 'OK',
@@ -91,12 +83,10 @@ export function runWalkForwardReplay(input: { config: unknown; csv: Record<strin
       setupMethodVersion: r.report.setupMethodVersion,
       structureMethodVersion: r.report.structureMethodVersion,
       paramsInForce: r.report.paramsInForce,
-      folds: perFold,
-      outOfSample: summarise(oos),
+      ...scores,
       gradedIdeas: graded.length,
-      outsideEveryTestWindow: outside,
       minSample: MIN_PUBLISHABLE_SAMPLE,
-      note: 'Ideas are placed by their ACTIONABLE knownAt. Nothing was fitted; a rate and Wilson interval appear only at the sample floor. Untuned definitions; not evidence of an edge.',
+      note: 'ACTIONABLE time assigns ideas. Each window and the pooled tests exclude outcomes unknown at the corresponding cutoff. Nothing was fitted. Rates require the minimum decided sample.',
     },
   };
 }

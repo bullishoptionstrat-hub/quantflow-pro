@@ -54,7 +54,7 @@ import { SETUP_METHOD_VERSION, DEFAULT_SETUP_PARAMS } from '../setups/params';
 import { MIN_PUBLISHABLE_SAMPLE } from '../persistence/types';
 import { configRefusals, stableStringify, type ReplayConfig } from '../research/setupReplay';
 import { costPricePerUnit } from '../research/costModel';
-import { walkForwardFolds, walkForwardRefusals, wilsonInterval, type WalkForwardSpec } from '../research/walkForward';
+import { scoreWalkForward, walkForwardFolds, walkForwardRefusals, wilsonInterval, type WalkForwardSpec } from '../research/walkForward';
 import { deflatedSharpe, probabilisticSharpe } from '../research/overfitting';
 import { validatePreregistration, type Preregistration } from '../research/preregistration';
 import { readHoldoutOnce } from '../research/holdoutLock';
@@ -63,8 +63,8 @@ import { nextBarFill, fillCostRefusals, FILL_MODEL_VERSION, type FillOrder } fro
 import { PositionLedger, POSITIONS_VERSION } from '../oms/positions';
 import { dailyLockReasons } from '../oms/dailyLock';
 
-/** /3: the entry gates add the ticket's stop-out lock (`oms/dailyLock.ts`). */
-export const BACKTEST_ENGINE_VERSION = 'backtest-engine/3';
+/** /4: walk-forward windows use only outcomes seen before each cutoff. */
+export const BACKTEST_ENGINE_VERSION = 'backtest-engine/4';
 export const FILL_RULES = ['LEVEL_TOUCH', 'NEXT_BAR'] as const;
 export type FillRule = typeof FILL_RULES[number];
 
@@ -427,7 +427,7 @@ function moments(xs: readonly number[]) {
 
 const suppressedReason = (decided: number) => `INSUFFICIENT_SAMPLE: ${decided} decided trades, ${MIN_PUBLISHABLE_SAMPLE} required`;
 
-export function summariseTrades(trades: readonly Trade[]) {
+export function summariseTrades(trades: readonly Pick<Trade, 'state' | 'r'>[]) {
   const byState: Record<TradeState, number> = { TARGET_FIRST: 0, STOP_FIRST: 0, AMBIGUOUS_SAME_BAR: 0, OPEN: 0, NOT_ENTERED: 0 };
   for (const t of trades) byState[t.state]++;
   const decided = byState.TARGET_FIRST + byState.STOP_FIRST;
@@ -457,21 +457,20 @@ function overfittingSection(trades: readonly Trade[], trials: BacktestConfig['tr
 }
 
 export function walkForwardSection(trades: readonly Trade[], spec: WalkForwardSpec) {
-  const folds = walkForwardFolds(spec);
-  const inside = (t: number, a: number, b: number) => t >= a && t < b;
+  // For NEXT_BAR a bar can open in the window and only reveal its fill
+  // afterwards. Project that entry to the same state as a replay cut there.
+  const rows = trades.map(({ entryAt, entryFill, decidedAt, state, r }) => ({
+    entryAt, entrySeenAt: entryFill?.seenAt, decidedAt, state, r,
+  }));
   return {
     spec,
-    folds: folds.map((f) => {
-      const test = trades.filter((t) => inside(t.entryAt, f.testStartMs, f.testEndMs));
-      return {
-        fold: f,
-        train: summariseTrades(trades.filter((t) => inside(t.entryAt, f.trainStartMs, f.trainEndMs))),
-        test: summariseTrades(test),
-        decidedAfterTestEnd: test.filter((t) => t.decidedAt !== null && t.decidedAt >= f.testEndMs).length,
-      };
-    }),
-    outsideEveryTestWindow: trades.filter((t) => !folds.some((f) => inside(t.entryAt, f.testStartMs, f.testEndMs))).length,
-    note: 'Trades are placed by their entry instant (the ACTIONABLE knownAt). Nothing is fitted per fold.',
+    ...scoreWalkForward(rows, walkForwardFolds(spec), (t, end) => ({
+      ...t, decidedAt: null, r: null,
+      state: t.state === 'NOT_ENTERED' || (t.entrySeenAt !== undefined && t.entrySeenAt >= end)
+        ? 'NOT_ENTERED' as const : 'OPEN' as const,
+    }), (sample) => summariseTrades(sample)),
+    note: 'Entry time assigns each trade. Each window uses outcomes observed strictly before its end. ' +
+      'Later decisions are counted for audit only. The pooled test sample uses each test entry once. Nothing is fitted per fold.',
   };
 }
 

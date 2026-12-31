@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { walkForwardFolds, walkForwardRefusals, wilsonInterval } from '../src/research/walkForward';
+import { MAX_WALK_FORWARD_FOLDS, walkForwardFolds, walkForwardRefusals, wilsonInterval } from '../src/research/walkForward';
 
 const D = 86_400_000;
 const base = { startMs: 0, endMs: 100 * D, trainMs: 40 * D, testMs: 10 * D, embargoMs: 2 * D };
@@ -46,4 +46,14 @@ test('wilson interval: hand-worked values and no interval for n=0', () => {
   assert.equal(z.low, 0);
   assert.ok(Math.abs(z.high - 0.2775) < 1e-3);
   assert.throws(() => wilsonInterval(5, 3));
+});
+
+test('only safe whole milliseconds and bounded numbers of complete folds are accepted', () => {
+  const spec = { startMs: 0, endMs: MAX_WALK_FORWARD_FOLDS + 2, trainMs: 1, testMs: 1, embargoMs: 1, mode: 'ROLLING' as const };
+  assert.equal(walkForwardFolds(spec).length, MAX_WALK_FORWARD_FOLDS);
+  assert.match(walkForwardRefusals({ ...spec, endMs: spec.endMs + 1 }).join(), /exceeds/);
+  for (const testMs of [0.5, Number.MIN_VALUE, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.match(walkForwardRefusals({ ...spec, testMs }).join(), /safe integer/);
+  }
+  assert.match(walkForwardRefusals({ ...spec, endMs: Number.MAX_SAFE_INTEGER }).join(), /date range/);
 });

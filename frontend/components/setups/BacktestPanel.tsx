@@ -120,8 +120,50 @@ function SummaryLine({ s, label }: { s: PlaybookSummary; label: string }) {
       {label}: {states} · {s.decided} decided ·{' '}
       {s.hitRate === null || s.meanR === null
         ? <span data-testid="summary-suppressed">no rate: {s.suppressed ?? `fewer than ${s.minSample} decided`}</span>
-        : <span data-testid="summary-rate">target first {(s.hitRate * 100).toFixed(1)}% · mean {s.meanR.toFixed(2)}R</span>}
+        : <span data-testid="summary-rate">
+            target first {(s.hitRate * 100).toFixed(1)}%
+            {s.wilson95 && ` (95% Wilson interval ${(s.wilson95.low * 100).toFixed(1)}–${(s.wilson95.high * 100).toFixed(1)}%)`}
+            {' · '}mean {s.meanR.toFixed(2)}R{s.netR !== null && ` · net ${s.netR.toFixed(2)}R`}
+          </span>}
     </li>
+  )
+}
+
+function WalkForwardResults({ windows }: { windows: PlaybookBacktestReport['walkForward'] }) {
+  const pooled = windows.outOfSample
+  if (!pooled) return <p role="status">This older report lacks cutoff checks. Rerun it to see walk-forward results.</p>
+  if (!windows.folds.length) return <p role="status">No complete test window fits the selected dates.</p>
+
+  const late = windows.folds.reduce((n, f) => n + f.decidedAfterTestEnd, 0)
+  return (
+    <section aria-label="Walk-forward results" style={{ borderTop: '1px solid currentColor', paddingTop: 10 }}>
+      <strong>Out-of-sample results</strong>
+      <p style={{ fontSize: 12 }}>
+        Each test entry counts once. Only outcomes known before its window closed contribute to performance.
+        Later decisions stay pending in that window. The full trade list shows eventual outcomes.
+      </p>
+      <ul style={{ fontFamily: MONO, fontSize: 12 }}>
+        <SummaryLine s={pooled} label="Pooled test windows" />
+      </ul>
+      <div style={{ fontFamily: MONO, fontSize: 11 }}>
+        {windows.folds.length} test windows · {late} resolved at or after cutoff · {windows.outsideEveryTestWindow} entries outside all test windows
+      </div>
+      <details style={{ marginTop: 10, fontSize: 12 }}>
+        <summary style={{ cursor: 'pointer' }}>Compare training and test windows</summary>
+        <ol style={{ fontFamily: MONO, paddingLeft: 24 }}>
+          {windows.folds.map(({ fold, train, test, decidedAfterTrainEnd, decidedAfterTestEnd }) => (
+            <li key={fold.index} style={{ marginBlock: 12 }}>
+              Test {fmt(fold.testStartMs)} to {fmt(fold.testEndMs)} (end excluded)
+              <ul>
+                <SummaryLine s={train} label={`Training ${fmt(fold.trainStartMs)} to ${fmt(fold.trainEndMs)}`} />
+                <SummaryLine s={test} label="Test" />
+              </ul>
+              <small>Resolved at or after cutoff · training {decidedAfterTrainEnd ?? 'unknown'} · test {decidedAfterTestEnd}</small>
+            </li>
+          ))}
+        </ol>
+      </details>
+    </section>
   )
 }
 
@@ -137,9 +179,9 @@ export function BacktestReportView({ report }: { report: PlaybookBacktestReport 
           {report.datasets.map((d) => <div key={d.symbol}>{d.symbol} · {d.provenance} · dataset {d.contentId} · {d.rejected.length} rows refused · {d.gaps.length} gaps</div>)}
         </div>
         <ul style={{ fontFamily: MONO, fontSize: 12 }}>
-          <SummaryLine s={report.summary} label="all" />
-          {report.walkForward.folds.map((f) => <SummaryLine key={f.fold.index} s={f.test} label={`fold ${f.fold.index} test ${fmt(f.fold.testStartMs)}`} />)}
+          <SummaryLine s={report.summary} label="Full replay" />
         </ul>
+        <WalkForwardResults windows={report.walkForward} />
         <p style={{ fontSize: 11 }} data-testid="overfitting">Overfitting checks: {report.overfitting.suppressed ?? 'see the report JSON'}.</p>
         <h4>Entries the risk gates refused ({report.refusedEntries.length})</h4>
         {report.refusedEntries.length === 0

@@ -318,13 +318,73 @@ test('walk-forward folds place a trade by its entry instant, not its outcome tim
   assert.ok(rep.walkForward.folds.some((f: any) => f.decidedAfterTestEnd >= 0));
 });
 
-test('a trade entered in one test window and decided in the next counts in the first, and is flagged', () => {
+test('a trade resolved in the next window stays open in its original test and is never reassigned', () => {
   const spec = { startMs: 0, endMs: 10 * DAY, trainMs: 2 * DAY, testMs: DAY, embargoMs: 0, mode: 'ANCHORED' as const };
   const t = { ...mk('STOP_FIRST', -1, 2 * DAY + 1000), decidedAt: 3 * DAY + 1000 };
   const s = walkForwardSection([t], spec);
-  assert.equal(s.folds[0]!.test.byState.STOP_FIRST, 1);
+  assert.equal(s.folds[0]!.test.byState.STOP_FIRST, 0);
+  assert.equal(s.folds[0]!.test.byState.OPEN, 1);
+  assert.equal(s.outOfSample.byState.OPEN, 1);
+  assert.equal(s.outOfSample.decided, 0);
   assert.equal(s.folds[0]!.decidedAfterTestEnd, 1);
   assert.equal(s.folds[1]!.test.decided, 0);
+});
+
+test('a later win or loss cannot unlock 29 known results at a train or test cutoff', () => {
+  for (const mode of ['ANCHORED', 'ROLLING'] as const) {
+    const spec = { startMs: 0, endMs: 4100, trainMs: 1000, testMs: 1000, embargoMs: 100, mode };
+    const cohort = (start: number, end: number, win: boolean) => [
+      ...Array.from({ length: 29 }, (_, i) => mk('STOP_FIRST', -1, start + i)),
+      { ...mk(win ? 'TARGET_FIRST' : 'STOP_FIRST', win ? 20 : -1, start + 100), decidedAt: end },
+    ];
+    const run = (win: boolean) => walkForwardSection([
+      ...cohort(1100, 2100, win), ...cohort(0, 1000, win), mk('TARGET_FIRST', 2, 1050),
+    ], spec);
+    const a = run(true);
+    const first = a.folds[0]!;
+    assert.deepEqual(first, run(false).folds[0], 'mutating only future labels must leave this fold unchanged');
+    assert.equal(first.decidedAfterTrainEnd, 1);
+    assert.equal(first.decidedAfterTestEnd, 1);
+    for (const s of [first.train, first.test, a.outOfSample]) {
+      assert.equal(s.decided, 29);
+      assert.equal(s.byState.OPEN, 1);
+      assert.deepEqual([s.hitRate, s.netR, s.meanR, s.wilson95], [null, null, null, null]);
+    }
+    assert.equal(a.outsideEveryTestWindow, 31, 'includes the embargo entry');
+    assert.equal(a.folds[1]!.train.byState.TARGET_FIRST, mode === 'ANCHORED' ? 2 : 1);
+  }
+});
+
+test('pooled test metrics use each in-window result once, with the sample floor reapplied', () => {
+  const spec = { startMs: 0, endMs: 3000, trainMs: 1000, testMs: 1000, embargoMs: 0, mode: 'ROLLING' as const };
+  const trades = [
+    ...Array.from({ length: 15 }, (_, i) => mk('TARGET_FIRST', 2, 1000 + i)),
+    ...Array.from({ length: 15 }, (_, i) => mk('STOP_FIRST', -1, 2000 + i)),
+    { ...mk('TARGET_FIRST', 99, 1999), decidedAt: 2000 },
+    mk('TARGET_FIRST', 99, 3000),
+  ];
+  const result = walkForwardSection(trades, spec);
+  for (const f of result.folds) assert.equal(f.test.hitRate, null);
+  const pooled = result.outOfSample;
+  assert.equal(pooled.decided, 30);
+  assert.equal(pooled.byState.OPEN, 1);
+  assert.equal(pooled.netR, 15);
+  assert.equal(pooled.meanR, 0.5);
+  assert.equal(pooled.hitRate, 0.5);
+  assert.ok(pooled.wilson95 && pooled.wilson95.low < 0.5 && pooled.wilson95.high > 0.5);
+  assert.equal(result.outsideEveryTestWindow, 1);
+  assert.equal(trades[30]!.r, 99, 'the full ledger is unchanged');
+});
+
+test('the cutoff uses observation time for next-bar fills and same-bar ambiguity', () => {
+  const spec = { startMs: 0, endMs: 2000, trainMs: 1000, testMs: 1000, embargoMs: 0, mode: 'ANCHORED' as const };
+  const t = { ...mk('TARGET_FIRST', 2, 1200), decidedAt: 2000,
+    entryFill: { at: 1300, seenAt: 2000, price: 1, gapped: false } };
+  const ambiguous = { ...mk('AMBIGUOUS_SAME_BAR', null, 1000), decidedAt: 2000 };
+  const result = walkForwardSection([t, ambiguous, mk('STOP_FIRST', -1, 1998)], spec);
+  const s = result.folds[0]!;
+  assert.equal(s.decidedAfterTestEnd, 2);
+  assert.deepEqual(s.test.byState, { NOT_ENTERED: 1, OPEN: 1, AMBIGUOUS_SAME_BAR: 0, TARGET_FIRST: 0, STOP_FIRST: 1 });
 });
 
 test('LEVEL_TOUCH records its fills: the entry at the trigger close, the exit at the level touched', () => {
