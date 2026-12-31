@@ -16,6 +16,7 @@
     "research:prereg-check": "tsx tools/research/preregCheck.ts",
     "research:grid": "tsx tools/research/sensitivityGrid.ts",
     "research:alpaca-bars": "tsx tools/research/alpacaBars.ts",
+    "research:playbooks": "tsx tools/research/playbooks.ts",
     "collection:doctor": "tsx tools/collection/doctor.ts",
     "tape:export": "tsx tools/tape/export.ts",
     "security:exposure": "tsx tools/security/exposure.ts ..",
