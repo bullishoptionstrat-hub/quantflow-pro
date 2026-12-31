@@ -152,7 +152,7 @@ test('the page is gated by the middleware and listed in the nav', () => {
 test('the backend publishes every TapeHealth field the page declares', () => {
   const src = readFileSync(join(__dirname, '..', '..', 'backend', 'src', 'persistence', 'tape.ts'), 'utf8')
   const block = /export interface TapeStatus \{([\s\S]*?)\n\}/.exec(src)![1]!
-  const backend = new Set([...block.matchAll(/^  (\w+):/gm)].map((m) => m[1]))
+  const backend = new Set(Array.from(block.matchAll(/^  (\w+):/gm), (m) => m[1]))
   for (const k of Object.keys(TAPE)) expect(backend.has(k), k).toBe(true)
   const days = /export interface TapeDay \{([\s\S]*?)\n\}/.exec(src)![1]!
   for (const k of Object.keys(DAY)) expect(days.includes(`${k}:`), k).toBe(true)
