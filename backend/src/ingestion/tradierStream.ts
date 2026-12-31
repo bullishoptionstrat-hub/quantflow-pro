@@ -370,6 +370,12 @@ export interface ValidationReport {
   recording: 'ADMITTED' | 'HELD';
   printsSeen: number;
   checks: ValidationCheck[];
+  /**
+   * Every timesale since the process started, beside the windowed checks and
+   * never in place of them: a lifetime ratio is how 10,000 good prints kept a
+   * feed VALIDATED through 500 malformed ones (external audit, 2026-12-31).
+   */
+  lifetime: { messages: number; refused: number; prints: number };
   universe: { contracts: number; problems: string[] };
   basis: string;
 }
@@ -378,8 +384,11 @@ interface Sample { quoted: boolean; crossed: boolean; plausible: boolean; timely
 
 export class TradierValidator {
   private samples: Sample[] = [];
-  private refused = 0;
-  private total = 0;
+  /** The last `window` timesales, true where the record was refused as an identity failure. */
+  private messages: boolean[] = [];
+  private lifetimeRefused = 0;
+  private lifetimeMessages = 0;
+  private lifetimePrints = 0;
   private universeProblems: string[] = ['no universe has been built'];
   private universeSize = 0;
 
@@ -401,14 +410,22 @@ export class TradierValidator {
     this.universeSize = contracts.size;
   }
 
+  /** One timesale into the identity window, and into the lifetime counts. */
+  private message(refused: boolean): void {
+    this.lifetimeMessages++;
+    if (refused) this.lifetimeRefused++;
+    this.messages.push(refused);
+    if (this.messages.length > this.rule.window) this.messages.shift();
+  }
+
   observeRefusal(kind: TimesaleRefusal): void {
     if (kind === 'NOT_TIMESALE') return;
-    this.total++;
-    if (kind === 'NOT_SUBSCRIBED' || kind === 'MALFORMED') this.refused++;
+    this.message(kind === 'NOT_SUBSCRIBED' || kind === 'MALFORMED');
   }
 
   observePrint(p: RawPrint, receivedAt: number): void {
-    this.total++;
+    this.message(false);
+    this.lifetimePrints++;
     const quoted = p.bid !== undefined && p.ask !== undefined && p.ask > 0;
     const crossed = quoted && p.bid! > p.ask!;
     const plausible = quoted && p.price >= p.bid! / 2 && p.price <= p.ask! * 2;
@@ -423,7 +440,7 @@ export class TradierValidator {
     const share = (k: keyof Sample, of = this.samples) => (of.length ? of.filter((x) => x[k]).length / of.length : 0);
     const quoted = this.samples.filter((x) => x.quoted);
     const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
-    const refusedShare = this.total ? this.refused / this.total : 0;
+    const refusedShare = this.messages.length ? this.messages.filter(Boolean).length / this.messages.length : 0;
     const checks: ValidationCheck[] = [
       { name: 'universe', pass: this.universeProblems.length === 0,
         observed: this.universeProblems.length ? this.universeProblems.join('; ') : `${this.universeSize} well-formed, unexpired contracts`,
@@ -432,10 +449,10 @@ export class TradierValidator {
       { name: 'uncrossed', pass: quoted.length > 0 && share('crossed', quoted) <= r.maxCrossed, observed: pct(share('crossed', quoted)), required: `<= ${pct(r.maxCrossed)} of quoted prints have bid > ask` },
       { name: 'plausible-price', pass: quoted.length > 0 && share('plausible', quoted) >= r.minPlausiblePrice, observed: pct(share('plausible', quoted)), required: `>= ${pct(r.minPlausiblePrice)} of quoted prints priced within [bid/2, ask*2]` },
       { name: 'timely', pass: share('timely') >= r.minTimely, observed: pct(share('timely')), required: `>= ${pct(r.minTimely)} of prints stamped within ${r.maxClockSkewMs / 60_000} min of receipt` },
-      { name: 'identities', pass: refusedShare <= r.maxRefusedShare, observed: pct(refusedShare), required: `<= ${pct(r.maxRefusedShare)} of timesales unsubscribed or malformed` },
+      { name: 'identities', pass: refusedShare <= r.maxRefusedShare, observed: pct(refusedShare), required: `<= ${pct(r.maxRefusedShare)} of the last ${r.window} timesales unsubscribed or malformed` },
     ];
     let state: ValidationState;
-    if (this.universeSize === 0 && this.total === 0) state = 'NOT_STARTED';
+    if (this.universeSize === 0 && this.lifetimeMessages === 0) state = 'NOT_STARTED';
     else if (!checks[0]!.pass) state = 'FAILING';
     else if (n < r.minPrints) state = 'AWAITING_DATA';
     else state = checks.every((c) => c.pass) ? 'VALIDATED' : 'FAILING';
@@ -444,8 +461,9 @@ export class TradierValidator {
       recording: state === 'VALIDATED' ? 'ADMITTED' : 'HELD',
       printsSeen: n,
       checks,
+      lifetime: { messages: this.lifetimeMessages, refused: this.lifetimeRefused, prints: this.lifetimePrints },
       universe: { contracts: this.universeSize, problems: this.universeProblems },
-      basis: `Judged on the last ${r.window} prints; no verdict before ${r.minPrints}. A connected stream is not `
+      basis: `Judged on the last ${r.window} prints and the last ${r.window} timesales; no verdict before ${r.minPrints}. A connected stream is not `
         + `evidence of working market data, so Tradier signals are held out of the append-only record until `
         + `this reads VALIDATED, and held again if it stops doing so.`,
     };
