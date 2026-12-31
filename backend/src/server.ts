@@ -46,6 +46,7 @@ import chainRouter from './routes/chain';
 import healthRouter from './routes/health';
 import trackRecordRouter from './routes/trackRecord';
 import ledgerRouter from './routes/ledger';
+import tapeRouterDefault from './routes/tape';
 import { initLedgerStore } from './ledger';
 import backtestRouter from './routes/backtest';
 import macroRouter from './routes/macro';
@@ -133,6 +134,9 @@ app.use('/api/backtest', limitDemoTraffic, requireAuthOrDemo, backtestRouter);
 // The level ledger publishes sample-gated aggregates only, at no per-call cost.
 initLedgerStore();
 app.use('/api/ledger', limitDemoTraffic, requireAuthOrDemo, ledgerRouter);
+// The raw tape's stored days and batches: a database read per call, so never the
+// demo tier. Metadata only; see routes/tape.ts.
+app.use('/api/tape', requireAuth, tapeRouterDefault);
 
 // Never demo-accessible: paid chain data.
 app.use('/api/chain', requireAuth, chainRouter);

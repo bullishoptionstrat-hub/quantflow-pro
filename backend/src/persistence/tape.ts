@@ -127,11 +127,70 @@ export function decodeBatch(b: Pick<TapeBatch, 'payload' | 'sha256' | 'print_cou
 
 export interface TapeUsage { batches: number; prints: number; payloadBytes: number }
 
+/** One ET trade date of stored tape: sums of the batch metadata, never a payload. */
+export interface TapeDay {
+  tradeDate: string;
+  batches: number;
+  prints: number;
+  payloadBytes: number;
+  rawBytes: number;
+  firstTradeAt: string;
+  lastTradeAt: string;
+}
+
+/** One stored batch, without its payload. */
+export interface TapeBatchMeta {
+  tradeDate: string;
+  firstTradeAt: string;
+  lastTradeAt: string;
+  printCount: number;
+  rawBytes: number;
+  payloadBytes: number;
+  sha256: string;
+  format: string;
+}
+
 export interface TapeStore {
   readonly kind: 'supabase' | 'memory';
   insertBatch(b: TapeBatch): Promise<void>;
   usage(): Promise<TapeUsage>;
   batchesFor(tradeDate: string): Promise<TapeBatch[]>;
+  /** Every stored trade date, oldest first. */
+  days(): Promise<TapeDay[]>;
+  /** One date's batches in trade-time order, without payloads. */
+  batchMetaFor(tradeDate: string): Promise<TapeBatchMeta[]>;
+}
+
+const metaOf = (b: TapeBatch): TapeBatchMeta => ({
+  tradeDate: b.trade_date, firstTradeAt: b.first_trade_at, lastTradeAt: b.last_trade_at, printCount: b.print_count,
+  rawBytes: b.raw_bytes, payloadBytes: b.payload_bytes, sha256: b.sha256, format: b.format,
+});
+
+/** Group batch metadata by trade date, oldest first. The memory store's `days`, and the view's definition in TS. */
+export function tapeDaysOf(meta: readonly TapeBatchMeta[]): TapeDay[] {
+  const by = new Map<string, TapeDay>();
+  for (const m of meta) {
+    const d = by.get(m.tradeDate);
+    if (!d) {
+      by.set(m.tradeDate, { tradeDate: m.tradeDate, batches: 1, prints: m.printCount, payloadBytes: m.payloadBytes, rawBytes: m.rawBytes, firstTradeAt: m.firstTradeAt, lastTradeAt: m.lastTradeAt });
+      continue;
+    }
+    d.batches++; d.prints += m.printCount; d.payloadBytes += m.payloadBytes; d.rawBytes += m.rawBytes;
+    if (Date.parse(m.firstTradeAt) < Date.parse(d.firstTradeAt)) d.firstTradeAt = m.firstTradeAt;
+    if (Date.parse(m.lastTradeAt) > Date.parse(d.lastTradeAt)) d.lastTradeAt = m.lastTradeAt;
+  }
+  return [...by.values()].sort((a, b) => a.tradeDate.localeCompare(b.tradeDate));
+}
+
+/** A count PostgREST sent that is not a finite non-negative integer is refused, never read as zero. */
+function countOf(x: unknown, what: string): number {
+  const v = Number(x);
+  if (x === null || x === undefined || x === '' || !Number.isInteger(v) || v < 0) throw new Error(`tape ${what} did not answer a count`);
+  return v;
+}
+function stampOf(x: unknown, what: string): string {
+  if (typeof x !== 'string' || Number.isNaN(Date.parse(x))) throw new Error(`tape ${what} did not answer a timestamp`);
+  return new Date(Date.parse(x)).toISOString();
 }
 
 export class MemoryTapeStore implements TapeStore {
@@ -143,10 +202,17 @@ export class MemoryTapeStore implements TapeStore {
       { batches: 0, prints: 0, payloadBytes: 0 });
   }
   async batchesFor(d: string): Promise<TapeBatch[]> { return this.rows.filter((b) => b.trade_date === d); }
+  async days(): Promise<TapeDay[]> { return tapeDaysOf(this.rows.map(metaOf)); }
+  async batchMetaFor(d: string): Promise<TapeBatchMeta[]> {
+    return this.rows.filter((b) => b.trade_date === d).map(metaOf)
+      .sort((a, b) => Date.parse(a.firstTradeAt) - Date.parse(b.firstTradeAt) || a.sha256.localeCompare(b.sha256));
+  }
 }
 
 const T_TAPE = 'tradier_tape_batches';
 const V_TAPE_USAGE = 'tradier_tape_usage';
+const V_TAPE_DAYS = 'tradier_tape_days';
+const META_COLUMNS = 'trade_date,first_trade_at,last_trade_at,print_count,raw_bytes,payload_bytes,sha256,format';
 
 /** `bytea` crosses PostgREST as `\x<hex>`. */
 export function byteaToBuffer(v: unknown): Buffer {
@@ -180,6 +246,43 @@ export class SupabaseTapeStore implements TapeStore {
       const rows = (data ?? []) as Record<string, unknown>[];
       for (const r of rows) out.push({ ...(r as unknown as TapeBatch), payload: byteaToBuffer(r.payload), print_count: Number(r.print_count) });
       if (rows.length < 100) return out;
+    }
+  }
+
+  async days(): Promise<TapeDay[]> {
+    const { data, error } = await this.db.from(V_TAPE_DAYS).select('*').order('trade_date', { ascending: true });
+    if (error) throw new Error(`tape days: ${error.message}`);
+    return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+      tradeDate: String(r.trade_date),
+      batches: countOf(r.batches, 'days.batches'),
+      prints: countOf(r.prints, 'days.prints'),
+      payloadBytes: countOf(r.payload_bytes, 'days.payload_bytes'),
+      rawBytes: countOf(r.raw_bytes, 'days.raw_bytes'),
+      firstTradeAt: stampOf(r.first_trade_at, 'days.first_trade_at'),
+      lastTradeAt: stampOf(r.last_trade_at, 'days.last_trade_at'),
+    }));
+  }
+
+  async batchMetaFor(tradeDate: string): Promise<TapeBatchMeta[]> {
+    const out: TapeBatchMeta[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await this.db.from(T_TAPE).select(META_COLUMNS).eq('trade_date', tradeDate)
+        .order('first_trade_at', { ascending: true }).order('sha256', { ascending: true }).range(from, from + 999);
+      if (error) throw new Error(`tape batches: ${error.message}`);
+      const rows = (data ?? []) as unknown as Record<string, unknown>[];
+      for (const r of rows) {
+        out.push({
+          tradeDate: String(r.trade_date),
+          firstTradeAt: stampOf(r.first_trade_at, 'batch.first_trade_at'),
+          lastTradeAt: stampOf(r.last_trade_at, 'batch.last_trade_at'),
+          printCount: countOf(r.print_count, 'batch.print_count'),
+          rawBytes: countOf(r.raw_bytes, 'batch.raw_bytes'),
+          payloadBytes: countOf(r.payload_bytes, 'batch.payload_bytes'),
+          sha256: String(r.sha256),
+          format: String(r.format),
+        });
+      }
+      if (rows.length < 1000) return out;
     }
   }
 }
@@ -367,6 +470,9 @@ export class TapeRecorder {
       this.inFlightBytes -= batch.payload_bytes;
     }
   }
+
+  /** The store the recorder writes to, for read-only listings; null when there is none. */
+  readStore(): TapeStore | null { return this.store; }
 
   status(): TapeStatus {
     const { state, reason } = this.state();

@@ -41,7 +41,7 @@ import {
 import { noteUnparsedFrame, unparsedFrameCounts } from './frameHealth';
 import { singleFlight, pollerHealth } from './singleFlight';
 import { watchLiveness } from './wsLiveness';
-import { TapeRecorder, supabaseTapeStore, tapeMaxBytes, type TapeStatus } from '../persistence/tape';
+import { TapeRecorder, supabaseTapeStore, tapeMaxBytes, type TapeStatus, type TapeStore } from '../persistence/tape';
 import {
   initPersistence, describePersistence, getSupabaseClient, SignalGrader,
   type RecoveryReport,
@@ -1744,6 +1744,11 @@ function startTapeRecorder(): void {
 /** `/api/health`'s `tape` block. Null before ingestion starts. */
 export function getTapeStatus(): TapeStatus | null {
   return tapeRecorder ? tapeRecorder.status() : null;
+}
+
+/** The tape store for read-only listings (`routes/tape.ts`); null before ingestion starts or with no store. */
+export function getTapeStore(): TapeStore | null {
+  return tapeRecorder ? tapeRecorder.readStore() : null;
 }
 
 /** Called once by the shutdown handler, before the drain: write what is buffered. */

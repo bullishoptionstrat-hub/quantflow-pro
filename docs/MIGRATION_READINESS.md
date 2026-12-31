@@ -162,3 +162,16 @@ default-deny: the service role is the only writer and reader.
 **Not verified here:** an insert through PostgREST itself (no PostgREST binary in
 this container; `test:pg` does not cover this table yet), and a real Tradier
 print, because no production session has reached `VALIDATED`.
+
+**Update 2026-12-31:** the table now holds real prints. On 2026-12-31 it held
+146 batches, all for trade date 2026-12-30: 267,432 prints, 5,368,210 compressed
+bytes (about 20 per print), with trades from 15:28 to 16:56 ET. §5's view reports
+exactly these sums.
+
+## 5. `supabase/migrations/20261231120000_tradier_tape_days.sql` (applied 2026-12-31; production records it as version `20261231072822`)
+
+The change adds one view, `tradier_tape_days`. It groups `tradier_tape_batches` by `trade_date` and gives the count, the sums of `print_count`, `payload_bytes` and `raw_bytes`, and the min and max trade times. It is declared `security_invoker`, and `anon` and `authenticated` grants are revoked, as for `tradier_tape_usage`. It reads no payload and alters nothing that already exists.
+
+A probe ran first, in a block that raised at the end, so everything rolled back. It created the view, revoked the grants and read the view as the service role. The view returned one row: 2026-12-30, 146 batches, 267,432 prints, 5,368,210 payload bytes. With `set local role anon` and with `set local role authenticated`, reading the view failed with `insufficient_privilege`.
+
+After the migration was applied, the view returned the same row. `has_table_privilege` reports false for both `anon` and `authenticated` with SELECT, and the batch count is unchanged at 146.
