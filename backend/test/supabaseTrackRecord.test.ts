@@ -27,6 +27,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { postgrestStub } from './postgrestStub';
 import { SupabaseSignalStore } from '../src/persistence/supabaseStore';
 import { MIN_PUBLISHABLE_SAMPLE } from '../src/persistence/types';
 
@@ -35,37 +36,18 @@ const ENTRY = '2026-09-17T14:00:00.000Z';
 const EXIT = '2026-09-17T14:32:00.000Z';
 
 /**
- * A client narrow enough to reach `trackRecord()` and no narrower.
- *
- * `select('*', { count: 'exact', head: true })` is a count; anything else is a
- * data read, answered from the table it was asked of. That is exactly the
- * branch `count()` and the two scans take.
+ * The shared PostgREST-shaped stub (`postgrestStub.ts`), over rows that carry
+ * the columns the population filter and the cutoff read. It used to answer
+ * every count with 0 and every read with every row, which stopped being a
+ * faithful client once the report started reconciling the two.
  */
-function stubDb(rows: { signals: unknown[]; outcomes: unknown[] }): SupabaseClient {
-  const make = (table: string) => {
-    let isCount = false;
-    const builder: any = {
-      select: (_cols: string, opts?: { head?: boolean }) => {
-        if (opts?.head) isCount = true;
-        return builder;
-      },
-      eq: () => builder,
-      neq: () => builder,
-      is: () => builder,
-      in: () => builder,
-      order: () => builder,
-      then: (resolve: (r: unknown) => unknown, reject?: (e: unknown) => unknown) => {
-        const reply = isCount
-          ? { count: 0, error: null }
-          : table === 'signal_history'
-            ? { data: rows.signals, error: null }
-            : { data: rows.outcomes, error: null };
-        return Promise.resolve(reply).then(resolve, reject);
-      },
-    };
-    return builder;
-  };
-  return { from: (t: string) => make(t) } as unknown as SupabaseClient;
+function stubDb(rows: { signals: Record<string, unknown>[]; outcomes: Record<string, unknown>[] }): SupabaseClient {
+  return postgrestStub({
+    signal_history: rows.signals.map((s) => ({
+      synthetic: false, rights_class: 'PERMITTED', decision_basis: 'OBSERVED', recorded_at: ENTRY, ...s,
+    })),
+    signal_outcomes: rows.outcomes.map((o, i) => ({ id: i + 1, superseded_at: null, ...o })),
+  });
 }
 
 /** A publishable sample, in the shapes PostgREST actually returns. */

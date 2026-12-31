@@ -258,7 +258,12 @@ export interface TrackRecordRow {
   hitRate?: number;
   /** Median of the bucket's `directionalReturnAtHorizon` values. */
   medianDirectionalReturn?: number;
-  suppressionReason?: 'INSUFFICIENT_SAMPLE';
+  /**
+   * Why the rate is absent. `INCOMPLETE_POPULATION`: the report could not show
+   * it read every row the database counted under the same filter and cutoff,
+   * so no rate is published from an unknown part of the record.
+   */
+  suppressionReason?: 'INSUFFICIENT_SAMPLE' | 'INCOMPLETE_POPULATION';
   /**
    * What this bucket's graded rows were actually measured over.
    *
@@ -314,6 +319,36 @@ export interface TrackRecordReport {
   };
   minSample: number;
   notes: string[];
+  /** Whether the report read the whole population it describes. */
+  completeness: ReportCompleteness;
+}
+
+/**
+ * What a report read, against what the database said was there.
+ *
+ * PostgREST caps every response at `max-rows` (Supabase ships 1,000) and says
+ * nothing when it does, so a report that reads its population in one request
+ * describes the first page and calls it the record. Both stores publish this
+ * block; only one can actually be short. `INCOMPLETE` withholds every rate.
+ */
+export interface ReportCompleteness {
+  status: 'COMPLETE' | 'INCOMPLETE';
+  /** Rows recorded after this instant are outside the report. Null where nothing writes concurrently (the in-memory store). */
+  cutoff: string | null;
+  /** Signal rows the paged scan returned. */
+  scanned: number;
+  /** Signal rows an independent exact count reported under the same filter and cutoff. */
+  counted: number;
+  /** Signals left out as synthetic, event-time-only or rights-refused. */
+  excluded: number;
+  /** Signals in the research population the rows describe. */
+  eligible: number;
+  /** Live outcome rows tallied. */
+  outcomes: number;
+  /** Of those, the graded ones (not UNGRADED). */
+  graded: number;
+  /** Why the report is INCOMPLETE; absent when it is not. */
+  reason?: string;
 }
 
 // ─── Store contract ─────────────────────────────────────────────────────────
