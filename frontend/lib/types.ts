@@ -469,6 +469,10 @@ export interface BSResult {
  * connector for why that took a fix.
  */
 export interface SpotQuote {
+  clock?: 'vendor' | 'receipt'
+  changeBasis?: 'close' | 'vendor' | 'conflict'
+  previousClose?: number | null
+  volumeBasis?: 'daily' | 'unspecified'
   symbol: string
   /**
    * Always a real price. Both connectors drop a row they cannot price rather

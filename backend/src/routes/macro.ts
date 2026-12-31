@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { boardQuote } from '../market/boardQuote';
 import { getMacroData } from '../ingestion/connectors/fred';
 import { getCBOEData } from '../ingestion/connectors/cboe';
 import { getCryptoQuotes, getCryptoGlobal } from '../ingestion/connectors/coinGecko';
@@ -10,7 +11,27 @@ import { getStooqQuotes, type StooqQuote } from '../ingestion/connectors/stooq';
 import { getSpotQuotes } from '../ingestion/index';
 import { getTreasuryDebt, getCotReports, getEiaReadings } from '../ingestion/index';
 
+import { requireAuth, type AuthenticatedRequest } from '../middleware/auth';
+import { rateLimiter } from '../middleware/rateLimiter';
+import { eligibleDailySymbol, getResearchHistory, historyAccess } from '../market/researchHistory';
+
 const router = Router();
+
+// Metered data requires a real account even on a demo-enabled deployment.
+router.get('/daily', requireAuth, rateLimiter(8, 60_000, 'daily'), async (req: AuthenticatedRequest, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const symbol = req.query.symbol;
+  if (!eligibleDailySymbol(symbol)) {
+    return res.status(400).json({ error: 'Use a US equity or ETF symbol.' });
+  }
+  if (!historyAccess(req.user?.id)) return res.status(403).json({ error: 'Daily history is not enabled for this account.' });
+  try {
+    const bars = await getResearchHistory(symbol);
+    return res.json({ symbol, source: 'twelvedata', bars });
+  } catch {
+    return res.status(502).json({ error: 'No valid completed daily series received.' });
+  }
+});
 
 /**
  * The Stooq wire shape.
@@ -117,7 +138,7 @@ router.get('/crypto', (_req, res) => {
 // and the merge was a no-op over a source the backend has committed to not
 // contacting. Importing it here kept a live reference to data we do not take.
 router.get('/quotes', (_req, res) => {
-  const quotes = Array.from(getSpotQuotes().values());
+  const quotes = Array.from(getSpotQuotes().values(), boardQuote);
   res.json({ quotes });
 });
 

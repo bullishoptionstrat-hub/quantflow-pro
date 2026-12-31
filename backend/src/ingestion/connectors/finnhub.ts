@@ -25,7 +25,7 @@
  * Free tier is 60 calls/minute. Ten symbols on a 60s cycle is ten.
  */
 import axios from 'axios';
-import { quoteTimestamp, type SpotQuote } from './twelveData';
+import { quoteClock, quoteTimestamp, type SpotQuote } from './twelveData';
 import { describeHttpError } from '../httpError';
 import { num } from '../optionalNumber';
 import { singleFlight } from '../singleFlight';
@@ -85,6 +85,8 @@ async function fetchQuote(symbol: string): Promise<boolean> {
     // dated half the tape's board to 1970 the last time a second write path
     // was added to a spot cache.
     timestamp: quoteTimestamp(data?.t),
+    clock: quoteClock(data?.t),
+    previousClose: num(data?.pc),
     source: 'finnhub',
   };
 

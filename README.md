@@ -138,6 +138,8 @@ Open http://localhost:3000
 
 ## Features
 
+[Market Lab](docs/MARKET_LAB.md) adds daily charts, a watchlist scanner, risk scenarios, browser alerts, research briefs and a local portfolio. Open Markets on mobile or press `g` then `i`. Daily CSV imports work without an extra market-data subscription.
+
 | Feature | Status |
 |---------|--------|
 | Live flow feed (Socket.IO) | ⚠️ simulated prints unless an entitled options-event source is configured |

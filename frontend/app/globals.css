@@ -539,8 +539,10 @@ body {
     border-top: 1px solid var(--border);
     z-index: 50;
     padding: 8px 0 12px;
-    justify-content: space-around;
+    justify-content: safe space-around;
+    overflow-x: auto;
   }
+  .mobile-nav > * { flex-shrink: 0; min-width: 54px; }
   /* The strip keeps the New York clock, the session and the feed. */
   .hud-strip { gap: 10px; padding: 0 12px; }
   .hud-strip__clock:not(:first-child),

@@ -1,0 +1,158 @@
+.marketLab {
+  --ml-fill: rgba(34, 211, 238, .08);
+  max-width: 1550px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--text-primary);
+}
+.marketLab h1 { font-size: 24px; font-weight: 700; letter-spacing: -.025em }
+.marketLab h2 { font-weight: 650; font-size: 17px; letter-spacing: -.015em }
+.marketLab h2 span { font-size: 13px; color: var(--text-secondary); font-weight: 400; margin-left: 8px }
+.marketLab h3, .marketLab dt, .marketLab th {
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  font: 600 11px/1.5 var(--font-mono);
+  letter-spacing: .055em;
+}
+.marketLab h3 { margin-top: 6px }
+.marketLab .soft, .marketLab p, .marketLab label { color: var(--text-secondary); line-height: 1.6 }
+.marketLab code, .marketLab .mono, .marketLab dd, .marketLab td, .marketLab .mlPins { font-family: var(--font-mono) }
+.marketLab code { color: var(--brand); overflow-wrap: anywhere }
+.marketLab .up { color: #4ade80 }
+.marketLab .down { color: #fb7185 }
+.marketLab small { display: block; color: var(--text-secondary); font-size: 11px; font-weight: 400 }
+.marketLab .mlRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.marketLab .split { justify-content: space-between }
+.marketLab .mlFlow, .marketLab .mlPanel, .marketLab .mlBlank {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.marketLab .mlPanel, .marketLab .mlBlank, .marketLab .mlContext, .marketLab .mlInset {
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+}
+.marketLab .mlInset { background: var(--bg-secondary) }
+.marketLab .mlBlank { padding: 56px 16px; text-align: center; align-items: center; border-style: dashed }
+.marketLab .mlContext { padding: 9px 12px }
+.marketLab .mlColumns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px }
+.marketLab .mlMessage { display: flex; align-items: center; gap: 10px; justify-content: space-between; color: var(--warn); overflow-wrap: anywhere }
+.marketLab .mlMessage:empty, .marketLab .printOnly { display: none }
+.marketLab input:not([hidden]), .marketLab select, .marketLab textarea, .marketLab button {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  accent-color: var(--accent-cyan);
+  min-height: 36px;
+}
+.marketLab input[type=number] { width: 104px }
+.marketLab input[type=checkbox] { min-height: auto; vertical-align: middle }
+.marketLab input[type=range] { padding: 0; flex: 1 }
+.marketLab input[type=search] { width: 250px; flex: 1 }
+.marketLab button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  background-color: var(--bg-elevated);
+}
+.marketLab button:disabled { cursor: default; opacity: .63 }
+.marketLab button:not(:disabled):hover, .marketLab button[aria-pressed=true], .marketLab button[aria-current=page] {
+  border-color: var(--accent-cyan-dim);
+  color: var(--accent-cyan);
+  background: var(--ml-fill);
+}
+.marketLab button.primary { background: var(--accent-cyan); color: var(--bg-secondary); font-weight: 650 }
+.marketLab button.mlLink { color: var(--accent-cyan); padding: 3px; border-color: transparent; background: none }
+.marketLab :focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px }
+.marketLab nav { border-bottom: 1px solid var(--border-light); padding-bottom: 9px }
+.marketLab nav button { background: none; border-color: transparent; color: var(--text-secondary) }
+.marketLab .mlPins, .marketLab .mlStats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px }
+.marketLab .mlPins button { display: block; text-align: left; padding: 10px 12px; background: var(--bg-card) }
+.marketLab .mlPins strong { font-weight: 650; font-size: 15px }
+.marketLab .mlPins .mlQuote { margin-left: auto; text-align: right }
+.marketLab .mlPins .mlQuote b { color: var(--text-primary) }
+.marketLab .mlStats { grid-template-columns: repeat(auto-fit,minmax(min(165px,100%),1fr)) }
+.marketLab .mlStats div { padding: 11px; border: 1px solid var(--border); background: var(--bg-secondary); border-radius: 6px }
+.marketLab dd { font-size: 17px; margin-top: 4px }
+.marketLab .mlScroll td .mlRow { flex-wrap: nowrap }
+.marketLab .mlScroll td button { flex-shrink: 0 }
+.marketLab .mlScroll { width: 100%; overflow-x: auto }
+.marketLab table { text-align: left; width: 100%; white-space: nowrap; border-collapse: collapse }
+.marketLab th, .marketLab td { padding: 10px; border-bottom: 1px solid var(--border) }
+.marketLab tr[data-active=true] { background: var(--ml-fill) }
+.marketLab td:first-child, .marketLab th:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg-card) }
+.marketLab tr[data-active=true] td:first-child { box-shadow: inset 2px 0 0 var(--accent-cyan) }
+.marketLab progress { width: 110px; accent-color: var(--brand); height: 8px }
+.marketLab .mlCursor { display: flex; align-items: center; gap: 8px }
+.marketLab .mlTag { font: 12px var(--font-mono); color: var(--brand) }
+.marketLab .mlPlot { width: 100%; background: var(--bg-secondary); border-radius: 6px }
+.marketLab .mlPlot svg { display: block; touch-action: pan-y }
+.marketLab .mlSpark svg { height: 96px }
+.marketLab .mlPlot text { font: 11px var(--font-mono); fill: var(--text-secondary) }
+@media (max-width: 1080px) {
+  .marketLab .mlColumns { grid-template-columns: minmax(0,1fr) }
+  .marketLab .mlPins { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}
+@media (max-width: 768px) {
+  .marketLab { gap: 10px }
+  .marketLab .mlPanel, .marketLab .mlInset { padding: 12px }
+  .marketLab .mlPins button { padding: 8px }
+  .marketLab .mlStats, .marketLab .mlPins { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px }
+  .marketLab .mlRow { gap: 6px }
+  .marketLab input:not([type=checkbox]), .marketLab select, .marketLab button { min-height: 42px }
+  .marketLab input[type=search], .marketLab header form { width: 100% }
+  .marketLab .mlPins .mlQuote { margin-left: 0; text-align: left }
+  .marketLab .mlPins .mlQuote small { font-size: 10px }
+  .marketLab nav.mlRow { gap: 4px }
+  .marketLab nav button { padding: 5px 7px; flex: 1 0 auto }
+  .marketLab dd { font-size: 15px }
+}
+@media (max-width: 768px) {
+  .marketLab header > div:first-child { flex: 1 }
+  .marketLab header form { order: 3 }
+  .marketLab header h1 { font-size: 19px }
+  .marketLab header .soft { font-size: 11px }
+  .marketLab .mlTools button { width: 42px }
+  .marketLab .mlTools span, .marketLab .mlPins.mlSubPins, .marketLab .mlSummary, .marketLab .mlSummaries { display: none }
+  .marketLab .mlPins, .marketLab nav.mlRow {
+    display: flex; flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin;
+  }
+  .marketLab .mlPins button { min-width: 156px; flex: 1 0 auto; scroll-snap-align: start }
+  .marketLab nav.mlRow { padding-bottom: 4px }
+  .marketLab .mlManage { display: contents }
+  .marketLab .mlManage > div > * { flex: 1 1 auto }
+  .marketLab .mlContext { padding: 4px 6px }
+  .marketLab .mlManage > div, .marketLab .mlSort { width: 100% }
+  .marketLab .mlSort > * { flex: 1 }
+  .marketLab .mlSort label { flex: 1 0 100% }
+  .marketLab .mlManage select { max-width: 65% }
+  .marketLab .mlPanel { gap: 9px }
+}
+.marketLab summary { color: var(--text-secondary); cursor: pointer }
+@media print {
+  body:has(.marketLab.printable) :is(.sidebar,.hud-header,.mobile-nav,footer,.noPrint,.skip-link,.power-banner),
+  body:has(.marketLab.printable) .main-content > :not(main) { display: none !important }
+  body:has(.marketLab.printable) :is(.main-layout,.main-content,.page-content,.marketLab,.mlPanel,.mlFlow) {
+    display: block; margin: 0; padding: 0; overflow: visible; min-height: auto;
+  }
+  body:has(.marketLab.printable), .marketLab.printable * { color: black !important; background: white !important; border: none !important }
+  .marketLab.printable .printOnly { display: block; white-space: pre-wrap }
+  .marketLab.printable .mlStats, .marketLab.printable .mlPlot { break-inside: avoid }
+  .marketLab.printable .mlStats { grid-template-columns: repeat(4,1fr) }
+  .marketLab.printable :is(h2,p,.mlRow) { margin: 8px 0 }
+  .marketLab.printable .mlPlot text { fill: black }
+}

@@ -5,7 +5,7 @@ import { useStore } from '@/store/useStore'
 import { apiFetch } from '@/lib/apiFetch'
 import { formatPremium } from '@/lib/utils'
 import { pctColor, spotPrice, signedPct } from '@/lib/format'
-import { POLL_MS, STALE_MS, asOf } from '@/lib/spotQuotes'
+import { POLL_MS, STALE_MS, isStale, asOf } from '@/lib/spotQuotes'
 import type { SpotQuote } from '@/lib/types'
 
 /**
@@ -92,7 +92,7 @@ export function TopBar() {
   // REST every ~19 minutes, those eight were shown as current while stale.
   // A quote with no usable clock is not dated (that would date it to 1970).
   const now = Date.now()
-  const quoteIsStale = (q: SpotQuote) => q.timestamp > 0 && now - q.timestamp > STALE_MS
+  const quoteIsStale = (q: SpotQuote) => isStale(q, now)
 
   return (
     <div className="topbar" style={{ justifyContent: 'space-between' }}>
@@ -105,13 +105,13 @@ export function TopBar() {
           {quotes.map(q => {
             const stale = quoteIsStale(q)
             return (
-              <span key={q.symbol} data-stale={stale ? 'true' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', fontFamily: "'JetBrains Mono', monospace", fontSize: 12, opacity: stale ? 0.6 : 1 }}>
+              <span key={q.symbol} title={'Prices older than ' + STALE_MS / 60000 + ' minutes are dated'} data-stale={stale ? 'true' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', fontFamily: "'JetBrains Mono', monospace", fontSize: 12, opacity: stale ? 0.6 : 1 }}>
                 <span style={{ color: '#a78bfa', fontWeight: 600 }}>{q.symbol}</span>
                 <span style={{ color: '#fafafa' }}>${spotPrice(q.price)}</span>
                 <span style={{ color: pctColor(q.changePct) }}>{signedPct(q.changePct)}</span>
                 {stale && (
                   <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>
-                    AS OF {asOf(q)} ET
+                    {q.clock === 'receipt' || !q.timestamp || q.timestamp > now ? 'TIME UNKNOWN' : 'AS OF ' + asOf(q) + ' ET'}
                   </span>
                 )}
               </span>

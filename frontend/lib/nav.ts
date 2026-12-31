@@ -27,6 +27,7 @@ export const NAV: readonly NavItem[] = [
   // The God's Plan day starts here: the overview, then the pre-session map.
   { href: '/desk',         icon: '◫',  label: 'Desk',             badge: 'NEW', group: 'desk',      short: 'Desk', key: 'd' },
   { href: '/prep',         icon: '📋', label: 'Daily Plan',       badge: 'NEW', group: 'desk', key: 'p' },
+  { href: '/markets',      icon: '◩',  label: 'Market Lab',       badge: 'NEW', group: 'desk',      short: 'Markets', key: 'i' },
   // "Options Flow", not "Live Flow": the tape is whatever the backend sends,
   // and on a keyless deployment that is simulated. Each row says whether it
   // was observed or constructed; the menu entry should not say it for them.

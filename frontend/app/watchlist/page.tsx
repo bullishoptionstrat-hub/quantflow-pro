@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useState } from 'react'
 import { useStore } from '@/store/useStore'
 import { formatPremium, heatColor } from '@/lib/utils'
@@ -90,11 +91,12 @@ export default function WatchlistPage() {
                     <div style={{ fontSize: 12, fontFamily: "'JetBrains Mono', monospace", marginTop: 2, opacity: stale ? 0.6 : 1, display: 'flex', gap: 6, alignItems: 'baseline', flexWrap: 'wrap' }}>
                       <span style={{ color: 'var(--text-secondary)' }}>${spotPrice(q.price)}</span>
                       <span style={{ color: pctColor(q.changePct) }}>{signedPct(q.changePct)}</span>
-                      {stale && <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>AS OF {asOf(q)} ET</span>}
+                      {stale && <span style={{ color: 'var(--text-muted)', fontSize: 10 }}>{q.clock === 'receipt' || !q.timestamp || q.timestamp > Date.now() ? 'TIME UNKNOWN' : 'AS OF ' + asOf(q) + ' ET'}</span>}
                     </div>
                   )}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Link style={{ color: 'var(--accent-cyan)' }} href={'/markets/?symbol='+encodeURIComponent(ticker)+'&view=chart'} aria-label={'Chart '+ticker+' in Market Lab'}>Chart</Link>
                   {stats.maxHeat > 0 && (
                     <span style={{ color: heatColor(stats.maxHeat), fontWeight: 800, fontSize: 16, fontFamily: "'JetBrains Mono', monospace" }}>{stats.maxHeat}</span>
                   )}

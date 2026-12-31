@@ -1,12 +1,13 @@
 'use client'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { rankNav, type NavItem } from '@/lib/nav'
+import { marketCommand } from '@/lib/market/commands'
+import { rankNav } from '@/lib/nav'
 
 /**
  * Ctrl+K / ⌘K: jump to any page by typing part of its name.
  *
- * The list is `NAV` from `lib/nav.ts` — the same list the sidebar draws — so a
+ * Page matches use `NAV` from `lib/nav.ts` — the same list the sidebar draws — so a
  * page cannot be reachable from one and missing from the other. It navigates
  * and does nothing else: no actions, no search over data, nothing that would
  * need a result the terminal does not have.
@@ -35,7 +36,11 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const listId = useId()
-  const results = useMemo(() => rankNav(query), [query])
+  const results = useMemo(() => {
+    const pages = rankNav(query)
+    const command = marketCommand(query)
+    return command ? [command, ...pages] : pages
+  }, [query])
 
   const show = useCallback(() => {
     if (openRef.current) return
@@ -79,7 +84,7 @@ export function CommandPalette() {
     if (back && back.isConnected) back.focus()
   }, [open])
 
-  const go = (item: NavItem | undefined) => {
+  const go = (item: { href: string } | undefined) => {
     if (!item) return
     close()
     router.push(item.href)

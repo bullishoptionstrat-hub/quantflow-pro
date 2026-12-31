@@ -152,6 +152,10 @@ export function rotationIntervalMs(creditsPerRotation: number): number {
  * publishing a null. An unknown *change* still leaves a usable price.
  */
 export interface SpotQuote {
+  changeBasis?: 'close' | 'vendor' | 'conflict';
+  clock?: 'vendor' | 'receipt';
+  previousClose?: number | null;
+  volumeBasis?: 'daily' | 'unspecified';
   symbol: string;
   price: number;
   /** `null` where the vendor did not send one. Never a zero standing in. */
@@ -184,6 +188,11 @@ export interface SpotQuote {
  * now manufactures exactly the freshness a staleness check exists to judge,
  * and off-hours is when that misreads worst.
  */
+export function quoteClock(raw: unknown): 'vendor' | 'receipt' {
+  return (typeof raw === 'number' || typeof raw === 'string') &&
+    Number.isFinite(Number(raw)) && Number(raw) > 0 ? 'vendor' : 'receipt';
+}
+
 export function quoteTimestamp(raw: unknown): number {
   const n = typeof raw === 'number' ? raw : Number(raw);
   if (!Number.isFinite(n) || n <= 0) return Date.now();
@@ -429,6 +438,8 @@ function startWebSocket(): void {
           changePct: numeric(msg.day_change_percent),
           volume: numeric(msg.volume),
           timestamp: quoteTimestamp(msg.timestamp),
+          clock: quoteClock(msg.timestamp),
+          volumeBasis: 'unspecified',
           source: 'twelvedata',
         };
         spotCache.set(msg.symbol, quote);
@@ -559,6 +570,9 @@ async function fetchQuotes(symbols: readonly string[]): Promise<void> {
         changePct: numeric(q.percent_change),
         volume: numeric(q.volume),
         timestamp: quoteTimestamp(q.timestamp),
+        clock: quoteClock(q.timestamp),
+        previousClose: numeric(q.previous_close),
+        volumeBasis: 'daily',
         source: 'twelvedata',
       };
       spotCache.set(sym, quote);

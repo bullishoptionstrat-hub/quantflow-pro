@@ -100,6 +100,11 @@ services:
         sync: false
       - key: TWELVE_DATA_API_KEY
         sync: false
+      # Optional private Market Lab history. Separate credit budget and account.
+      - key: MARKET_HISTORY_KEY
+        sync: false
+      - key: MARKET_HISTORY_USER_ID
+        sync: false
       - key: FMP_API_KEY
         sync: false
       - key: NEWS_API_KEY

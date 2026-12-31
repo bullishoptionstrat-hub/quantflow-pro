@@ -90,6 +90,7 @@ export const config = {
     '/optimizer/:path*',
     '/power-alerts/:path*',
     '/prep/:path*',
+    '/markets/:path*',
     '/risk/:path*',
     '/settings/:path*',
     '/setups/:path*',
