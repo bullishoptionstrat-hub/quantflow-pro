@@ -91,12 +91,24 @@ export interface GraderConfig {
    * line, not the first.
    */
   maxEntryMarkLookaheadMs: number;
+  /**
+   * How far AFTER this process's clock an exit mark's own stamp may be.
+   *
+   * The stamp is the vendor's clock and `now` is ours; the two are NTP-close,
+   * not equal, so a second or two either way is a clock and not a claim. A
+   * mark stamped minutes after the evaluation instant is a price nobody could
+   * have seen at it — accepted, it published a 90-minute "M15" measured from
+   * the future (external audit, 2026-12-31). Such a mark is treated as not
+   * usable yet: the horizon stays pending, like a stale one.
+   */
+  maxMarkClockSkewMs: number;
 }
 
 export const DEFAULT_GRADER_CONFIG: GraderConfig = {
   flatBandPct: 0.001,
   maxLatenessMs: 30 * 60_000,
   maxEntryMarkLookaheadMs: 60_000,
+  maxMarkClockSkewMs: 5_000,
 };
 
 /**
@@ -250,6 +262,11 @@ interface Pending {
   entryMark?: Mark;
   /** Horizons still to grade. */
   remaining: Set<OutcomeHorizon>;
+  /**
+   * Why each still-pending horizon's last exit mark was refused, kept so the
+   * UNGRADED row written at the lateness bound can name it.
+   */
+  deferred?: Partial<Record<OutcomeHorizon, string>>;
 }
 
 export interface GraderStats {
@@ -306,6 +323,12 @@ export interface GraderStats {
    * would keep whichever insert arrived first.
    */
   ticksSkippedInFlight: number;
+  /**
+   * Ticks on which a due checkpoint's exit mark was missing, stale or stamped
+   * in the future, so the horizon stayed pending for a later poll rather than
+   * closing on the first one. Summed over the life of the process.
+   */
+  marksDeferred: number;
   /** When the tick now running started; absent while none is. */
   tickInFlightSince?: number;
   lastTickAt?: number;
@@ -318,7 +341,7 @@ export class SignalGrader {
   private stats: GraderStats = {
     tracked: 0, graded: 0, ungraded: 0, positive: 0, negative: 0, flat: 0,
     writeFailures: 0, writeRetrying: 0, entryMarksPersisted: 0, entryMarkWriteFailures: 0,
-    writesReconciled: 0, ticksSkippedInFlight: 0,
+    writesReconciled: 0, ticksSkippedInFlight: 0, marksDeferred: 0,
   };
   /** The tick in progress, if any. One at a time; see `ticksSkippedInFlight`. */
   private inFlight: Promise<number> | null = null;
@@ -607,6 +630,11 @@ export class SignalGrader {
 
         try {
           const outcome = this.grade(p, horizon, dueAt, now);
+          if ('defer' in outcome) {
+            (p.deferred ??= {})[horizon] = outcome.defer;
+            this.stats.marksDeferred++;
+            continue;
+          }
           await this.store.writeOutcome({
             signalKey: p.signalKey,
             horizon,
@@ -692,7 +720,7 @@ export class SignalGrader {
     exitMarkSource?: string;
     exitMarkAt?: number;
     ungradedReason?: string;
-  } {
+  } | { defer: string } {
     // An AMBIGUOUS side yields no implied direction, and a signal with no
     // direction has nothing to be right or wrong about. This is the single
     // largest source of UNGRADED rows, and it should be: the engine refuses to
@@ -775,21 +803,43 @@ export class SignalGrader {
 
     const lateness = now - dueAt;
     if (lateness > this.cfg.maxLatenessMs) {
+      // A horizon that waited for a usable mark and never got one closes here
+      // naming the last refusal; one this process never saw come due keeps
+      // the original reason, which is a different fact.
+      const last = p.deferred?.[horizon];
       return {
         label: 'UNGRADED',
-        ungradedReason:
-          `Checkpoint ${horizon} came due ${Math.round(lateness / 60_000)} minutes ago; ` +
-          `the process was not running to observe it. Grading against the current ` +
-          `price would report a much later move under an earlier horizon's label.`,
+        ungradedReason: last !== undefined
+          ? `No usable ${horizon} mark for ${p.underlying} arrived within ` +
+            `${Math.round(this.cfg.maxLatenessMs / 60_000)} minutes of the checkpoint. ` +
+            `The last one refused: ${last}`
+          : `Checkpoint ${horizon} came due ${Math.round(lateness / 60_000)} minutes ago; ` +
+            `the process was not running to observe it. Grading against the current ` +
+            `price would report a much later move under an earlier horizon's label.`,
       };
     }
 
+    // From here a refusal that a LATER mark could answer keeps the horizon
+    // pending instead of closing it: missing, stale, or stamped after now. It
+    // used to write UNGRADED on the first tick, so a mark six seconds before
+    // the checkpoint lost the row though the next poll brought a fresh one —
+    // while the documented behaviour was to grade whenever a refresh landed
+    // inside `maxLatenessMs` (external audit, 2026-12-31).
     const exit = this.spot(p.underlying);
     if (exit === undefined || !(exit.price > 0)) {
+      return { defer: `No usable mark for ${p.underlying} at the ${horizon} checkpoint.` };
+    }
+
+    // A price stamped after this evaluation could not have been seen at it.
+    // The stale guard below asks only whether the stamp is BEFORE the
+    // checkpoint, so a future stamp passed it and graded.
+    if (exit.asOf > now + this.cfg.maxMarkClockSkewMs) {
       return {
-        label: 'UNGRADED',
-        ungradedReason:
-          `No usable mark for ${p.underlying} at the ${horizon} checkpoint.`,
+        defer:
+          `The ${horizon} mark for ${p.underlying} is stamped ` +
+          `${Math.round((exit.asOf - now) / 1000)}s after this evaluation, beyond the ` +
+          `${Math.round(this.cfg.maxMarkClockSkewMs / 1000)}s clock-skew tolerance; a price ` +
+          `from after the evaluation was not available at it.`,
       };
     }
 
@@ -801,8 +851,7 @@ export class SignalGrader {
     // the signal.
     if (exit.asOf < dueAt) {
       return {
-        label: 'UNGRADED',
-        ungradedReason:
+        defer:
           `The ${horizon} mark for ${p.underlying} is stamped ` +
           `${Math.round((dueAt - exit.asOf) / 60_000)} minutes before the checkpoint ` +
           `came due, so it never observed it. The mark source refreshes more slowly ` +
