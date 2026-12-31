@@ -21,6 +21,8 @@ import { runSetupReplay } from '../research/setupReplay';
 import { preflightBars } from '../market/barPreflight';
 import { runStructureReplay } from '../research/structureReplay';
 import { runBacktest } from '../backtest/engine';
+import { runPlaybooks } from '../research/playbookRun';
+import { resolveBusinessMode } from '../provenance/rights';
 
 /** Whole request body, both CSVs and the config together. */
 export const SETUP_REPLAY_MAX_BYTES = 2 * 1024 * 1024;
@@ -102,6 +104,20 @@ router.post('/backtest', (req: Request, res: Response) => {
   const pre = bodyRefusals(req.body);
   if (pre.length > 0) return res.status(400).json({ status: 'REFUSED', reasons: pre });
   const result = runBacktest({ config: req.body.config, csv: req.body.csv as Record<string, string> });
+  return res.status(result.status === 'OK' ? 200 : 400).json(result);
+});
+
+/**
+ * POST /api/setups/playbooks — P-001, P-002 and P-003 over uploaded bars, per
+ * symbol. Body { config: PlaybookRunConfig, csv }. Calls `runPlaybooks`, the
+ * function `research:playbooks` calls, with the server's business mode, so an
+ * Alpaca manifest in `config.manifest` is classified the same way here as in
+ * the CLI. Same tier, body cap and rate bucket as /replay. Nothing is stored.
+ */
+router.post('/playbooks', (req: Request, res: Response) => {
+  const pre = bodyRefusals(req.body);
+  if (pre.length > 0) return res.status(400).json({ status: 'REFUSED', reasons: pre });
+  const result = runPlaybooks({ config: req.body.config, csv: req.body.csv as Record<string, string> }, resolveBusinessMode());
   return res.status(result.status === 'OK' ? 200 : 400).json(result);
 });
 
