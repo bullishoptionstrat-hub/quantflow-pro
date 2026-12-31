@@ -127,11 +127,21 @@ export function decodeBatch(b: Pick<TapeBatch, 'payload' | 'sha256' | 'print_cou
 
 export interface TapeUsage { batches: number; prints: number; payloadBytes: number }
 
+/** What the store holds under one hash: enough to tell this batch from a different one. */
+export type StoredBatchHead = Pick<TapeBatch, 'sha256' | 'print_count' | 'payload_bytes' | 'format'>;
+
 export interface TapeStore {
   readonly kind: 'supabase' | 'memory';
   insertBatch(b: TapeBatch): Promise<void>;
   usage(): Promise<TapeUsage>;
   batchesFor(tradeDate: string): Promise<TapeBatch[]>;
+  /**
+   * The stored batch with this payload hash, or null when there is none.
+   * Asked only after an insert fails, to tell "committed and the reply was
+   * lost" from "not written". Optional: a store that cannot answer leaves the
+   * batch queued, because an unanswered question is not evidence it landed.
+   */
+  findBatch?(sha256: string): Promise<StoredBatchHead | null>;
 }
 
 export class MemoryTapeStore implements TapeStore {
@@ -143,6 +153,10 @@ export class MemoryTapeStore implements TapeStore {
       { batches: 0, prints: 0, payloadBytes: 0 });
   }
   async batchesFor(d: string): Promise<TapeBatch[]> { return this.rows.filter((b) => b.trade_date === d); }
+  async findBatch(sha256: string): Promise<StoredBatchHead | null> {
+    const b = this.rows.find((r) => r.sha256 === sha256);
+    return b ? { sha256: b.sha256, print_count: b.print_count, payload_bytes: b.payload_bytes, format: b.format } : null;
+  }
 }
 
 const T_TAPE = 'tradier_tape_batches';
@@ -169,6 +183,15 @@ export class SupabaseTapeStore implements TapeStore {
     const n = (x: unknown) => { const v = Number(x); if (!Number.isFinite(v)) throw new Error('tape usage did not answer a number'); return v; };
     const d = data as Record<string, unknown>;
     return { batches: n(d.batches), prints: n(d.prints), payloadBytes: n(d.payload_bytes) };
+  }
+
+  async findBatch(sha256: string): Promise<StoredBatchHead | null> {
+    const { data, error } = await this.db.from(T_TAPE)
+      .select('sha256,print_count,payload_bytes,format').eq('sha256', sha256).maybeSingle();
+    if (error) throw new Error(`tape lookup: ${error.message}`);
+    if (!data) return null;
+    const d = data as Record<string, unknown>;
+    return { sha256: String(d.sha256), print_count: Number(d.print_count), payload_bytes: Number(d.payload_bytes), format: String(d.format) };
   }
 
   async batchesFor(tradeDate: string): Promise<TapeBatch[]> {
@@ -235,6 +258,10 @@ export interface TapeStatus {
   refusedCap: number;
   dropped: number;
   writeFailures: number;
+  /** Failed inserts the store showed had committed: same hash, count, size and format. Counted once each as written. */
+  writesReconciled: number;
+  /** Failed inserts whose hash the store holds with a different count, size or format. Dropped, never retried. */
+  reconcileConflicts: number;
   lastWriteAt: string | null;
   lastError: string | null;
 }
@@ -260,6 +287,7 @@ export class TapeRecorder {
   private readonly now: () => number;
   private readonly s = {
     batches: 0, prints: 0, held: 0, refusedRights: 0, refusedCap: 0, dropped: 0, writeFailures: 0,
+    writesReconciled: 0, reconcileConflicts: 0,
     payloadWritten: 0, lastWriteAt: null as string | null, lastError: null as string | null,
   };
 
@@ -346,14 +374,38 @@ export class TapeRecorder {
       return;
     }
     this.inFlightBytes += batch.payload_bytes;
+    const written = () => {
+      this.s.batches++; this.s.prints += rows.length; this.s.payloadWritten += batch.payload_bytes;
+      this.usage = { batches: this.usage!.batches + 1, prints: this.usage!.prints + rows.length, payloadBytes: this.usage!.payloadBytes + batch.payload_bytes };
+      this.s.lastWriteAt = new Date(this.now()).toISOString();
+    };
     try {
       await this.store!.insertBatch(batch);
-      this.s.batches++; this.s.prints += rows.length; this.s.payloadWritten += batch.payload_bytes;
-      this.usage = { batches: this.usage.batches + 1, prints: this.usage.prints + rows.length, payloadBytes: this.usage.payloadBytes + batch.payload_bytes };
-      this.s.lastWriteAt = new Date(this.now()).toISOString();
+      written();
     } catch (err) {
       this.s.writeFailures++;
       this.s.lastError = redactSecrets((err as Error).message);
+      // An insert can commit and still throw, when the reply is lost. Every
+      // retry then re-encodes the same rows to the same hash and is refused by
+      // the unique index, so the batch sat in the queue forever while it was
+      // already stored (external audit, 2026-12-31). Ask the store by hash.
+      const stored = await this.storedHead(batch.sha256);
+      if (stored !== null) {
+        if (stored.print_count === batch.print_count && stored.payload_bytes === batch.payload_bytes && stored.format === batch.format) {
+          this.s.writesReconciled++;
+          written();
+          return;
+        }
+        // Same hash, different row: retrying can never succeed against the
+        // unique index, and the row there is not this batch. Counted and
+        // named, never retried and never silently gone.
+        this.s.reconcileConflicts++;
+        this.s.dropped += rows.length;
+        this.s.lastError = `batch ${batch.sha256.slice(0, 12)} is already stored with a different print count, size or format `
+          + `(stored ${stored.print_count} prints / ${stored.payload_bytes} bytes / ${stored.format}); ${rows.length} prints dropped`;
+        console.error(`[tape] ${this.s.lastError}`);
+        return;
+      }
       // Kept whole for the next tick, bounded: past TAPE_MAX_BUFFER prints the
       // oldest failed batches are dropped and counted, never silently.
       this.retry.push({ date, rows });
@@ -366,6 +418,12 @@ export class TapeRecorder {
     } finally {
       this.inFlightBytes -= batch.payload_bytes;
     }
+  }
+
+  /** The stored batch under this hash; null when absent, unanswerable, or the lookup failed. */
+  private async storedHead(sha256: string): Promise<StoredBatchHead | null> {
+    if (!this.store?.findBatch) return null;
+    try { return await this.store.findBatch(sha256); } catch { return null; }
   }
 
   status(): TapeStatus {
@@ -385,6 +443,8 @@ export class TapeRecorder {
       refusedCap: this.s.refusedCap,
       dropped: this.s.dropped,
       writeFailures: this.s.writeFailures,
+      writesReconciled: this.s.writesReconciled,
+      reconcileConflicts: this.s.reconcileConflicts,
       lastWriteAt: this.s.lastWriteAt,
       lastError: this.s.lastError,
     };
