@@ -30,7 +30,21 @@ export const MARKET_EVENT_SCHEMA = 'market-event-v2' as const;
 
 /** A listed option, identified independently of any provider's symbology. */
 export interface InstrumentRef {
+  /**
+   * The option SERIES root (SPXW, SPX, SPY). Identity: event ids, the
+   * contract lifecycle and every contract comparison read this, which is what
+   * keeps an AM-settled SPX monthly and a PM-settled SPXW weekly at the same
+   * strike and date two contracts.
+   */
   underlying: string;
+  /**
+   * The asset the series is written on (SPX for SPXW and SPXO), when the
+   * source knows it. Not identity — nothing keys on it — so a request can name
+   * the asset and find every series on it. Without it the recorded tape
+   * returned nothing for an SPX request holding SPXW trades (external audit,
+   * 2026-12-31).
+   */
+  underlyingAsset?: string;
   /** ISO calendar date, market-local. */
   expiry: string;
   strike: number;
