@@ -265,11 +265,11 @@ function seedOutcomes(sigs: SignalRecord[], horizon: 'M15' | 'H1' | 'D1'): void 
   const values = sigs.map((r, i) => {
     const due = r.decisionAt + HORIZON_NOMINAL_MS[horizon];
     return `('${r.signalKey}','${horizon}','${i % 2 ? 'NEGATIVE' : 'POSITIVE'}',${i % 2 ? -0.002 : 0.003},`
-      + `'${iso(due)}','${iso(due + 60_000)}')`;
+      + `'${iso(due)}','${iso(due + 60_000)}','${iso(r.decisionAt)}','${iso(due)}')`;
   });
   stack.psql(
     'insert into public.signal_outcomes (signal_key, horizon, label, directional_return_at_horizon, '
-    + `due_at, evaluated_at) values ${values.join(',')};`,
+    + `due_at, evaluated_at, entry_mark_at, exit_mark_at) values ${values.join(',')};`,
   );
 }
 
@@ -316,16 +316,18 @@ test('listUngraded answers at the production recovery limit, where the key list 
 test('trackRecord agrees with the memory store over a sample large enough to publish', async () => {
   const { pg, mem } = both();
   const sigs: SignalRecord[] = [];
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 64; i++) {
     sigs.push(rec(i, { kind: i % 2 === 0 ? 'SWEEP' : 'BLOCK' }));
   }
   const labels = ['POSITIVE', 'NEGATIVE', 'FLAT'] as const;
   await apply([pg, mem], async (st) => {
     for (const r of sigs) await st.writeSignal(r);
     for (const [i, r] of sigs.entries()) {
+      // One long interval per kind leaves 31 eligible grades in each.
+      const exitMarkAt = r.decisionAt + HORIZON_NOMINAL_MS.M15 + (i < 2 ? 18 * MIN : i * 1_000);
       await st.writeOutcome(outcome(r, 'M15', {
         label: labels[i % 3]!, directionalReturnAtHorizon: (i - 20) / 10_000,
-        exitMarkAt: r.decisionAt + HORIZON_NOMINAL_MS.M15 + i * 30_000,
+        exitMarkAt, evaluatedAt: exitMarkAt + 1_000,
       }));
     }
     // The exclusions: synthetic, event-time-only, rights-refused.
@@ -333,7 +335,14 @@ test('trackRecord agrees with the memory store over a sample large enough to pub
     await st.writeSignal(rec(101, { decisionBasis: 'EVENT_TIME_ONLY' }));
     await st.writeSignal(rec(102, { rightsClass: 'UNVERIFIED' }));
   });
-  assert.deepEqual(comparable(await pg.trackRecord()), comparable(await mem.trackRecord()));
+  const report = await pg.trackRecord();
+  assert.deepEqual(comparable(report), comparable(await mem.trackRecord()));
+  assert.equal(report.rows.length, 2);
+  for (const row of report.rows) {
+    assert.equal(row.nGraded, 31);
+    assert.equal(row.m15Window?.outside, 1);
+    assert.equal(typeof row.hitRate, 'number');
+  }
 });
 
 test('trackRecord counts a signal that is both event-time-only and rights-refused once, as the memory store does', async () => {

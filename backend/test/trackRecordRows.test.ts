@@ -1,16 +1,9 @@
 /**
  * What an "M15 hit rate" was actually measured over.
  *
- * Every platform in this category publishes a hit rate under a horizon label.
- * None publishes the interval the rate was measured across — and on a mark
- * source that refreshes more slowly than the horizon is long, those differ.
- * The Twelve Data free tier paces this deployment's REST rotation to ~19
- * minutes, so a row filed under `M15` is routinely measured over half an hour
- * or more. The rate is not wrong; the label is narrower than the thing it
- * names, and pooling intervals of different lengths under one label is the
- * category's characteristic lie arrived at honestly.
- *
- * So the interval is published beside the rate. These tests hold that
+ * A schedule alone cannot show what a rate measured. M15 requires a known
+ * interval within its published window. Other horizons retain their prior
+ * disclosure for rows with missing timestamps. These tests hold that
  * disclosure in place, and hold the two stores to one copy of it: the row and
  * note logic had already drifted, and the note that went missing was in the
  * store that actually answers the endpoint.
@@ -45,8 +38,56 @@ function bucket(horizon: string, n: number, intervalMs: number, opts: {
   return t;
 }
 
+test('29 valid observations and a 58-minute win do not clear the M15 floor', () => {
+  const t = bucket('M15', MIN_PUBLISHABLE_SAMPLE - 1, M15, { hits: 0 });
+  const entryMarkAt = 1_000_000;
+  tallyOutcome(t, {
+    label: 'POSITIVE', directionalReturnAtHorizon: 0.9, entryMarkAt, exitMarkAt: entryMarkAt + 58 * 60_000,
+  });
+  const row = tallyToRows([t])[0]!;
+  assert.equal(row.nTotal, 30);
+  assert.equal(row.nGraded, 29);
+  assert.equal(row.nUngraded, 1);
+  assert.equal(row.m15Window?.outside, 1);
+  assert.equal(row.suppressionReason, 'INSUFFICIENT_SAMPLE');
+  assert.equal(row.hitRate, undefined);
+  assert.equal(row.medianDirectionalReturn, undefined);
+  assert.equal(row.measuredInterval!.maxMs, M15);
+
+  tallyOutcome(t, {
+    label: 'POSITIVE', directionalReturnAtHorizon: 0.01, entryMarkAt, exitMarkAt: entryMarkAt + M15,
+  });
+  const published = tallyToRows([t])[0]!;
+  assert.equal(published.nGraded, 30);
+  assert.equal(published.hitRate, 1 / 30);
+  assert.equal(published.medianDirectionalReturn, -0.01);
+});
+
+test('M15 excludes invalid or absent stamps and out-of-window losses before aggregation', () => {
+  const t = bucket('M15', 30, M15, { hits: 15 });
+  const start = 1_000_000;
+  for (const [entryMarkAt, exitMarkAt] of [
+    [undefined, undefined], [undefined, start], [start, undefined], [NaN, start],
+    [start, Infinity], [0, M15], [start, start], [start, start - 1],
+    [start, start + 14 * 60_000 - 1], [start, start + 17 * 60_000 + 1],
+  ]) {
+    tallyOutcome(t, { label: 'NEGATIVE', directionalReturnAtHorizon: -1, entryMarkAt, exitMarkAt });
+  }
+  tallyOutcome(t, { label: 'UNGRADED' }); // Unrelated refusal, e.g. ambiguous direction.
+  const row = tallyToRows([t])[0]!;
+  assert.equal(row.nTotal, 41);
+  assert.equal(row.nUngraded, 11);
+  assert.equal(row.hitRate, 0.5);
+  assert.equal(row.medianDirectionalReturn, 0);
+  assert.deepEqual(row.m15Window, {
+    version: 'm15-window/1', minMs: 840_000, maxMs: 1_020_000, outside: 2, unverifiable: 8,
+  });
+  const notes = reportNotes([row], { synthetic: 0, eventTimeOnlyBasis: 0, rightsRefused: 0 });
+  assert.match(notes.join(' '), /14–17 minutes.*2 outside.*8 with missing or invalid/);
+});
+
 test('the interval a bucket was measured over is published beside its rate', () => {
-  const [row] = tallyToRows([bucket('M15', MIN_PUBLISHABLE_SAMPLE, 32 * 60_000, { spread: 60_000 })]);
+  const [row] = tallyToRows([bucket('M15', MIN_PUBLISHABLE_SAMPLE, 16 * 60_000, { spread: 60_000 })]);
   assert.equal(row!.horizon, 'M15');
   assert.equal(typeof row!.hitRate, 'number', 'the sample is large enough to publish');
 
@@ -54,24 +95,24 @@ test('the interval a bucket was measured over is published beside its rate', () 
   assert.ok(mi, 'a graded row must be able to say what it measured');
   assert.equal(mi.n, MIN_PUBLISHABLE_SAMPLE);
   assert.equal(mi.nominalMs, M15, 'the horizon length travels with it, so no arithmetic is needed');
-  assert.equal(mi.medianMs, 32 * 60_000);
-  assert.equal(mi.minMs, 31 * 60_000);
-  assert.equal(mi.maxMs, 33 * 60_000);
+  assert.equal(mi.medianMs, 16 * 60_000);
+  assert.equal(mi.minMs, 15 * 60_000);
+  assert.equal(mi.maxMs, 17 * 60_000);
   assert.ok(mi.medianMs! > mi.nominalMs!, 'this is the case the disclosure exists for');
 });
 
 test('a row measured longer than its label says so, in the notes', () => {
-  const rows = tallyToRows([bucket('M15', MIN_PUBLISHABLE_SAMPLE, 32 * 60_000)]);
+  const rows = tallyToRows([bucket('M15', MIN_PUBLISHABLE_SAMPLE, 16 * 60_000)]);
   const notes = reportNotes(rows, { synthetic: 0, eventTimeOnlyBasis: 0, rightsRefused: 0 });
   const note = notes.find((n) => /longer interval than the horizon/.test(n));
   assert.ok(note, 'the mismatch must be stated, not left for the reader to compute');
   assert.match(note, /SWEEP\/M15/);
-  assert.match(note, /median 32min/);
+  assert.match(note, /median 16min/);
   assert.match(note, /against 15min nominal/);
   assert.match(note, /not a rate for the interval its label names/);
 });
 
-test('a row measured inside its horizon says nothing, because there is nothing to say', () => {
+test('an on-time row has no drift warning', () => {
   // The disclosure must not fire on the honest case, or it becomes noise and
   // stops being read — which is how a warning that matters gets ignored.
   const rows = tallyToRows([bucket('M15', MIN_PUBLISHABLE_SAMPLE, M15)]);
@@ -79,11 +120,11 @@ test('a row measured inside its horizon says nothing, because there is nothing t
   assert.ok(!notes.some((n) => /longer interval than the horizon/.test(n)));
 });
 
-test('graded rows with no stamps stay in the rate and are named separately', () => {
+test('H1 rows with no stamps stay in the rate and are named separately', () => {
   // Dropping them from the rate would silently change which sample the rate
   // describes — the opposite of the disclosure this module is for. Counting
   // them into the interval figures would invent an interval they never had.
-  const rows = tallyToRows([bucket('M15', MIN_PUBLISHABLE_SAMPLE, 20 * 60_000, { undated: 4 })]);
+  const rows = tallyToRows([bucket('H1', MIN_PUBLISHABLE_SAMPLE, 60 * 60_000, { undated: 4 })]);
   const mi = rows[0]!.measuredInterval!;
   assert.equal(mi.nUndated, 4);
   assert.equal(mi.n, MIN_PUBLISHABLE_SAMPLE - 4, 'only dated rows reach the interval');
@@ -100,15 +141,15 @@ test('a suppressed rate still says what its sample measured', () => {
   // The n=30 floor is about not publishing a *rate* on thin evidence. The
   // evidence's shape is not the thing being withheld, and a reader deciding
   // whether to keep waiting is better off knowing the intervals already look
-  // twice the horizon.
-  const [row] = tallyToRows([bucket('M15', 4, 30 * 60_000)]);
+  // longer than the horizon.
+  const [row] = tallyToRows([bucket('M15', 4, 16 * 60_000)]);
   assert.equal(row!.suppressionReason, 'INSUFFICIENT_SAMPLE');
   assert.equal(row!.hitRate, undefined, 'still no rate');
-  assert.equal(row!.measuredInterval!.medianMs, 30 * 60_000);
+  assert.equal(row!.measuredInterval!.medianMs, 16 * 60_000);
 });
 
 test('an interval with nothing in it is absent, not zero', () => {
-  const t = emptyTally('SWEEP', 'M15');
+  const t = emptyTally('SWEEP', 'H1');
   tallyOutcome(t, { label: 'POSITIVE', directionalReturnAtHorizon: 0.01 }); // graded, no stamps
   const [row] = tallyToRows([t]);
   const mi = row!.measuredInterval!;

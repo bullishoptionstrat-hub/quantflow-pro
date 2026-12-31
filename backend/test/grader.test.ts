@@ -376,18 +376,7 @@ test('a stale entry mark refuses every horizon, not just the shortest', async ()
   assert.equal(g.getStats().tracked, 0, 'and the signal is not held pending forever');
 });
 
-test('an M15 row can span far longer than fifteen minutes, and the row shows it', async () => {
-  // The claim "M15 is not gradable on a 19-minute mark rotation" is an
-  // overclaim, and this is what actually happens. The first mark stamped at or
-  // after `dueAt` arrives up to a rotation later; the process-lateness budget
-  // (`maxLatenessMs`, 30 min) transitively bounds it, because a vendor stamp
-  // is never ahead of `now`. So M15 *does* grade — over an interval that can
-  // reach an hour.
-  //
-  // Which is the whole reason both stamps are persisted. The horizon is the
-  // schedule; `entryMarkAt`/`exitMarkAt` are the measurement, and a reader who
-  // wants to know what an "M15" hit rate was measured over can find out
-  // instead of trusting the label.
+test('a late quote keeps its timestamps but contributes no M15 return', async () => {
   const store = new InMemorySignalStore();
   let now = T0 + 600;
   let asOf = T0 + 600;
@@ -398,6 +387,7 @@ test('an M15 row can span far longer than fifteen minutes, and the row shows it'
     {},
     () => now,
   );
+  await store.writeSignal(rec());
   g.register(rec());
 
   // A refresh lands 18 minutes after the checkpoint came due; the tick that
@@ -410,11 +400,18 @@ test('an M15 row can span far longer than fifteen minutes, and the row shows it'
 
   const [o] = await store.listOutcomes('k1');
   assert.equal(o!.horizon, 'M15');
-  assert.equal(o!.label, 'POSITIVE', 'this grades — refusing it would be the overclaim');
+  assert.equal(o!.label, 'UNGRADED');
+  assert.equal(o!.directionalReturnAtHorizon, undefined);
+  assert.match(o!.ungradedReason!, /outside .*m15-window\/1/);
+  assert.equal(o!.exitMark, price);
+  assert.equal(o!.exitMarkSource, 'twelvedata');
   const measured = o!.exitMarkAt! - o!.entryMarkAt!;
   assert.ok(measured > M15,
     'the interval actually measured exceeds the horizon it is filed under');
   assert.equal(measured, asOf - (T0 + 600));
+  const row = (await store.trackRecord()).rows[0]!;
+  assert.equal(row.nUngraded, 1);
+  assert.equal(row.m15Window?.outside, 1);
 });
 
 test('a frozen feed answering both lookups with one stamp is never graded', async () => {
