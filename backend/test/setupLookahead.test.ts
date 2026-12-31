@@ -13,6 +13,7 @@ import { Bar } from '../src/market/bar';
 import { importBarsCsv } from '../src/market/barImport';
 import { EMPTY_LEDGER, SETUP_BLOCKER_CODES, evaluateSetups } from '../src/setups';
 import type { SetupIdea } from '../src/setups';
+import { FULL_ENGULF_RULES_VERSION } from '../src/setups/fullEngulf';
 import {
   DEFAULT_SETUP_PARAMS, SETUP_METHOD_VERSION, SETUP_RULES_VERSION, SetupParams, setupMethodVersionOf, setupParamRefusals,
 } from '../src/setups/params';
@@ -96,12 +97,26 @@ test('version: params, rules and the structure version are all in SETUP_METHOD_V
 const PIN = { rulesVersion: 'setup-rules/1', sourceSha256: '197e4a80cc4c89c7' };
 
 test('the rules are pinned to SETUP_RULES_VERSION', () => {
-  const files = readdirSync(SETUPS).filter((f) => f.endsWith('.ts') && f !== 'params.ts' && f !== 'index.ts').sort();
+  // `fullEngulf.ts` is variant B, versioned and pinned on its own below: a
+  // change to B must not move A's pin, and A is the baseline B is measured
+  // against (external audit, 2026-12-31).
+  const files = readdirSync(SETUPS).filter((f) => f.endsWith('.ts') && f !== 'params.ts' && f !== 'index.ts' && f !== 'fullEngulf.ts').sort();
   const h = createHash('sha256');
   for (const f of files) h.update(f).update(stripComments(readFileSync(join(SETUPS, f), 'utf8')).replace(/\s+/g, ' '));
   const now = h.digest('hex').slice(0, 16);
   assert.equal(SETUP_RULES_VERSION, PIN.rulesVersion, `record ${SETUP_RULES_VERSION} and hash ${now} in PIN`);
   assert.equal(now, PIN.sourceSha256, `the setup rules changed (hash ${now}) without a SETUP_RULES_VERSION bump`);
+});
+
+/** sha256 of variant B's comment-stripped source. Update with a FULL_ENGULF_RULES_VERSION bump only. */
+const PIN_B = { rulesVersion: 'setup-variant-b-full-engulf/1', sourceSha256: 'f990ee1cffd3c883' };
+
+test('variant B is pinned to FULL_ENGULF_RULES_VERSION', () => {
+  const now = createHash('sha256').update('fullEngulf.ts')
+    .update(stripComments(readFileSync(join(SETUPS, 'fullEngulf.ts'), 'utf8')).replace(/\s+/g, ' '))
+    .digest('hex').slice(0, 16);
+  assert.equal(FULL_ENGULF_RULES_VERSION, PIN_B.rulesVersion, `record ${FULL_ENGULF_RULES_VERSION} and hash ${now} in PIN_B`);
+  assert.equal(now, PIN_B.sourceSha256, `variant B changed (hash ${now}) without a FULL_ENGULF_RULES_VERSION bump`);
 });
 
 test('the setup engine reads no clock, randomness, environment or timer', () => {
