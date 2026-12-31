@@ -20,6 +20,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { postgrestStub } from './postgrestStub';
 import { SupabaseSignalStore } from '../src/persistence/supabaseStore';
 import { GRADED_HORIZONS } from '../src/persistence/types';
 
@@ -37,45 +38,16 @@ function stubDb(signals: WireSignal[], outcomes: { signal_key: string }[]): {
   db: SupabaseClient; signalRowsFetched: () => number;
 } {
   let fetched = 0;
-  const make = (table: string) => {
-    let lim = Infinity;
-    let asc = true;
-    let gte: string | undefined;
-    let keys: string[] | undefined;
-    const b: any = {
-      select: () => b,
-      eq: () => b,
-      is: () => b,
-      gte: (_col: string, v: string) => { gte = v; return b; },
-      in: (_col: string, v: string[]) => { keys = v; return b; },
-      order: (_col: string, o?: { ascending?: boolean }) => { asc = o?.ascending !== false; return b; },
-      limit: (n: number) => { lim = n; return b; },
-      then: (resolve: (r: unknown) => unknown, reject?: (e: unknown) => unknown) => {
-        let reply: unknown;
-        if (table === 'signal_history') {
-          let rows = signals.filter((s) => !s.synthetic);
-          if (gte !== undefined) rows = rows.filter((s) => s.decision_at >= gte!);
-          rows = [...rows].sort((x, y) => (asc ? 1 : -1) *
-            x.decision_at.localeCompare(y.decision_at));
-          rows = rows.slice(0, lim);
-          fetched += rows.length;
-          reply = { data: rows, error: null };
-        } else {
-          const set = new Set(keys ?? []);
-          reply = { data: outcomes.filter((o) => set.has(o.signal_key)), error: null };
-        }
-        return Promise.resolve(reply).then(resolve, reject);
-      },
-    };
-    return b;
-  };
-  return {
-    db: { from: (t: string) => make(t) } as unknown as SupabaseClient,
-    signalRowsFetched: () => fetched,
-  };
+  const db = postgrestStub(
+    {
+      signal_history: signals.map((s) => ({ ...s })),
+      signal_outcomes: outcomes.map((o, i) => ({ id: i + 1, superseded_at: null, ...o })),
+    },
+    { onRead: (t, rows) => { if (t === 'signal_history') fetched += rows.length; } },
+  );
+  return { db, signalRowsFetched: () => fetched };
 }
 
-/** `graded` oldest signals fully graded, then `open` recent ungraded ones. */
 function history(graded: number, open: number) {
   const signals: WireSignal[] = [];
   const outcomes: { signal_key: string }[] = [];

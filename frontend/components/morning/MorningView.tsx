@@ -298,7 +298,11 @@ export function TrackRecordPanel({ panel }: { panel: Panel<TrackRecordResponse> 
                   <td style={{ fontWeight: 700, color: '#a78bfa' }}>{r.kind}</td>
                   <td style={{ fontFamily: mono }}>{r.horizon}</td>
                   <td>
-                    {r.suppressionReason === 'INSUFFICIENT_SAMPLE' || r.hitRate == null ? (
+                    {r.suppressionReason === 'INCOMPLETE_POPULATION' ? (
+                      <span style={{ color: '#fde68a', fontSize: 11, fontWeight: 700 }}>
+                        WITHHELD (incomplete scan) · n={r.nGraded}
+                      </span>
+                    ) : r.suppressionReason === 'INSUFFICIENT_SAMPLE' || r.hitRate == null ? (
                       <span style={{ color: '#fde68a', fontSize: 11, fontWeight: 700 }}>
                         SUPPRESSED (n&lt;{t.minSample}) · n={r.nGraded}
                       </span>
