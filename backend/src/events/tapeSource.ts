@@ -24,6 +24,7 @@ import { buildQuoteEvent, buildTradeEvent, MalformedRecordError, RawQuoteRecord,
 import type { HistoricalOptionsSource, HistoricalRequest, SourceCapabilities, SourceItem, TradeQuoteEvidence } from './historical';
 import type { QuoteEvent, TradeCancelEvent, TradeReportEvent } from './types';
 import type { TapeRow } from '../persistence/tape';
+import { marketDateOf } from '../market/civil';
 
 export const TAPE_PROVIDER = 'tradier';
 export const TAPE_DATASET_ID = 'TRADIER_STREAM';
@@ -40,7 +41,9 @@ export function tapeRowToLines(r: TapeRow): TapeLine[] {
     providerEventId: r.id,
     eventTime: r.t,
     ...(r.rt !== null ? { quantflowReceiveTime: r.rt } : {}),
-    instrument: { underlying: r.r, expiry: r.e, strike: r.k, right: r.c },
+    // The series root is the identity (lifecycle, ids); the asset rides beside
+    // it so a request for SPX finds SPXW.
+    instrument: { underlying: r.r, underlyingAsset: r.u, expiry: r.e, strike: r.k, right: r.c },
     ...(r.x !== null ? { venue: r.x } : {}),
     rawSessionIdentifier: null,
     rawRecordRef: r.id,
@@ -80,9 +83,18 @@ export function tapeCapabilities(): SourceCapabilities {
   };
 }
 
+/**
+ * Whether a line answers the request: its series OR its asset is the one
+ * asked for, and its own event time falls on a market date inside
+ * `[from, to]`, both ends inclusive. The source filters the dates because
+ * `importHistorical` does not — a multi-day file used to import every day
+ * under any request (external audit, 2026-12-31).
+ */
 function inRequest(line: TapeLine, req: HistoricalRequest): boolean {
   const i = line.record.instrument;
-  if (i.underlying !== req.underlying) return false;
+  if (i.underlying !== req.underlying && i.underlyingAsset !== req.underlying) return false;
+  const d = marketDateOf(line.record.eventTime);
+  if (d === null || d < req.from || d > req.to) return false;
   if (req.contracts && !req.contracts.some((c) => c.expiry === i.expiry && c.strike === i.strike && c.right === i.right)) return false;
   return true;
 }
