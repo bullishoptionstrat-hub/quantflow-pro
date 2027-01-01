@@ -3,8 +3,9 @@ import 'dotenv/config';
  * npm run tape:export -- --date 2026-12-28 --out tape-2026-12-28.ndjson
  *
  * Reads one ET trade date of `tradier_tape_batches`, checks every batch's
- * SHA-256 and print count, de-duplicates by print id (a reconnect can deliver
- * a print twice), orders by trade time, and writes the NDJSON that
+ * SHA-256 and print count, drops retransmissions (an identical vendor payload;
+ * a reconnect can deliver a print twice) while keeping apart different prints
+ * that share an id, orders by trade time, and writes the NDJSON that
  * `src/events/tapeSource.ts` reads back as a HistoricalOptionsSource. Prints a
  * one-line summary; exits 1 if any batch fails its check (nothing is written).
  */
@@ -29,5 +30,5 @@ if (!url || !key) { console.error('set SUPABASE_URL and SUPABASE_SERVICE_KEY'); 
   const res = await exportTapeDay(store, opt.date!);
   if (res.status !== 'OK') { console.error(res.reason); process.exitCode = 1; return; }
   writeFileSync(opt.out!, res.text);
-  console.log(`${opt.date}: ${res.batches} batch(es), ${res.prints} print(s), ${res.duplicates} duplicate(s) dropped, ${res.quotes} quote(s)`);
+  console.log(`${opt.date}: ${res.batches} batch(es), ${res.prints} print(s), ${res.duplicates} retransmission(s) dropped, ${res.ambiguous} ambiguous id(s) kept apart, ${res.quotes} quote(s)`);
 })();
